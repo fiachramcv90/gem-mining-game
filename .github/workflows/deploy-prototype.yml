@@ -14,14 +14,9 @@ on:
   push:
     branches:
       - main
-      - claude/gem-miner-build-slice-01-3pxq20
-      - claude/gem-miner-build-slice-02-4f7z75
-      - claude/gem-miner-darkness-gas-spii93
-      - claude/gem-miner-build-slice-04-p5wbwd
-      - claude/gem-miner-build-slice-05-yh3jmn
-      - claude/gem-miner-art-juice-pass-v9l345
-      - claude/gem-miner-instrumentation-hardening-x4b9v4
-      - claude/ep1-implementation-lyr8kx
+      # Every Claude working branch (replaces the per-session list, which
+      # had grown to eight dead branches).
+      - "claude/**"
   workflow_dispatch:
 
 permissions:
@@ -29,8 +24,10 @@ permissions:
   pages: write
   id-token: write
 
+# One run per branch: a push to a working branch no longer cancels an
+# in-flight main deploy (the old single "pages" group did exactly that).
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -110,6 +107,37 @@ jobs:
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site
+
+  # EP2 phase 0 — "eyes": render the real game under a virtual display and
+  # play a scripted tour (tools/capture/), so every push has screenshots to
+  # look at — no phone needed. Uploaded as the "screenshots" artifact
+  # (sheet.png is the contact sheet). Informational: deploy doesn't wait on it.
+  screenshots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+
+      - name: Set up Godot 4.3
+        uses: chickensoft-games/setup-godot@f166999204a4f2722c6fe042fbaa3b3ea0d9c789 # v2
+        with:
+          version: 4.3.0
+          use-dotnet: false
+          include-templates: false
+
+      - name: Install virtual display + software GL
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri
+
+      - name: Capture the screenshot tour
+        run: GODOT=godot tools/capture/capture.sh screenshots
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/
+          if-no-files-found: warn
+          retention-days: 30
 
   deploy:
     needs: [lint, build]

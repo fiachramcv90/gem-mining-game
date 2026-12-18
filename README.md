@@ -13,7 +13,11 @@ single-threaded HTML5, installable PWA).
   ported from.
 - **`economy-sim/`** — the throwaway 0006 economy simulation
   (`node economy-sim/run.js`).
+- **`tools/capture/`** — renders the game headlessly and saves a screenshot
+  tour (`tools/capture/capture.sh`); CI uploads it as the `screenshots`
+  artifact on every push.
 
 CI (`.github/workflows/deploy-prototype.yml`) builds all web exports on every
-listed branch push, gates on a headless run (script errors fail the build),
-and deploys to GitHub Pages from `main`.
+push to `main` or a `claude/**` branch, gates on a headless run (script errors
+fail the build) and the unit tests (`game/tests/`), captures screenshots, and
+deploys to GitHub Pages from `main`.
