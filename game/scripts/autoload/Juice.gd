@@ -20,6 +20,8 @@ var _trauma := 0.0
 var _shake_clock := 0.0
 var _flash: ColorRect
 var _flash_tween: Tween
+## Real-time (ms) when the current hit-stop ends; 0 = none running.
+var _hitstop_until := 0
 ## Shake offsets come from noise, not randf — smooth, directionless jitter.
 var _noise := FastNoiseLite.new()
 
@@ -69,6 +71,7 @@ func register(camera: Camera2D, world: Node2D) -> void:
 
 
 func _process(delta: float) -> void:
+	_tick_hitstop()
 	if _trauma <= 0.0:
 		if is_instance_valid(_camera):
 			_camera.offset = Vector2.ZERO
@@ -118,6 +121,25 @@ func burst(pos: Vector2, color: Color, count: int, speed_scale: float = 1.0) -> 
 	p.restart()
 
 
+func hitstop(secs: float) -> void:
+	## Freeze the game for a beat (EP2 phase 1): time scale near zero for
+	## `secs` of REAL time, so the break lands with weight. A longer stop
+	## arriving mid-stop extends it; a shorter one never cuts it short.
+	if secs <= 0.0:
+		return
+	var until := Time.get_ticks_msec() + int(secs * 1000.0)
+	_hitstop_until = maxi(_hitstop_until, until)
+	Engine.time_scale = config.hitstop_time_scale
+
+
+func _tick_hitstop() -> void:
+	# Juice runs PROCESS_MODE_ALWAYS and reads wall-clock ms, so the freeze
+	# always ends on time — even paused, even at time scale 0.05.
+	if _hitstop_until != 0 and Time.get_ticks_msec() >= _hitstop_until:
+		_hitstop_until = 0
+		Engine.time_scale = 1.0
+
+
 func vibrate(ms: int) -> void:
 	## Best-effort navigator.vibrate — additive only (spec §7): present on
 	## Android Chrome, silently absent on iOS, never relied on.
@@ -151,6 +173,12 @@ func dig_beat(pos: Vector2, band: int, kind: int) -> void:
 		color = Palette.band_dark(band)
 	burst(pos, color, config.burst_break if payoff else config.burst_dig)
 	shake(config.shake_small * (1.0 if payoff else 0.5))
+	if kind == Worldgen.Kind.PRIZE:
+		hitstop(config.hitstop_prize_secs)
+	elif kind == Worldgen.Kind.GEM:
+		hitstop(config.hitstop_gem_secs)
+	elif kind == Worldgen.Kind.HALO:
+		hitstop(config.hitstop_halo_secs)
 	Sfx.play("break" if payoff else "dig", 0.0, 0.92 + fposmod(pos.x + pos.y, 5.0) * 0.035)
 
 

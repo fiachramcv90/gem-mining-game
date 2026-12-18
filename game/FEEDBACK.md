@@ -7,6 +7,42 @@ log the spec's §17 playtesting plan feeds — NOT a decision document: where
 an item touches a closed decision, the decision stays closed and the entry
 says so.
 
+## 2026-12-18 — session-8 build (EP2 phases 0 + 1: eyes & feel)
+
+### Judge by thumb — new feel knobs, all first drafts
+
+Verified here by headless tests plus rendered screenshots
+(`tools/capture/`), **not yet by thumb**. On a phone:
+
+- **Axis lock** (`Player.drill_lock_deg` 60): does drilling down while
+  your thumb drifts diagonal now keep going? Does turning to dig sideways
+  still feel immediate, or do you have to over-push? Lower toward 45 if
+  turns feel sticky.
+- **Column snap** (`align_gain` 10, `align_max_speed` 60): does the
+  digger glide onto the column without a visible tug? Does it ever fight
+  you when you want to slide sideways mid-drill?
+- **Drill assist** (`drill_assist_min` 0.3): pushing diagonally into a
+  corner, does it dig the cell you expect?
+- **Camera lead** (`LeadCamera` knobs): can you see what's under you while
+  descending? Is the speed zoom-out (2.75) noticeable in a good way, or
+  seasick? Under reduce-motion the zoom holds still; the lead stays.
+- **Hit-stop** (60 / 120 / 25 ms): does a gem break land with weight, or
+  read as a stutter? Is the halo hit-stop too frequent along a vein?
+- **Cracks + chips**: readable at arm's length? Do they bury the ring?
+- **Fixed stick — owner sign-off needed.** Spec §2 records that a naive
+  fixed-origin stick "felt bad" in the 0004 prototype. This mode is opt-in
+  and off by default (the trailing stick is untouched), offered for
+  accessibility. Try it for one run: keep it as an option, or drop it? If
+  kept, is the anchor (0.5, 0.82 of the screen) where your thumb rests?
+- **45° thumb while drilling down**: inside the 60° lock cone the column
+  snap cancels sideways thrust — intended (stay on the column), but if it
+  feels like the digger won't let go, lower `drill_lock_deg`.
+
+### Still standing — the §16 iPhone memory reading
+
+Must be taken before EP2 phase 2 adds tile layers (backwall + edges). The
+protocol is in the session-7 entry below.
+
 ## 2026-07-17 — session-7 build (instrumentation & hardening)
 
 ### OWNER VERDICT applied: the UPGRADES menu read raw — reworked

@@ -19,6 +19,7 @@ const DEBUG_TAP_WINDOW_SECS := 1.5
 var _caption: Label
 var _support: Button
 var _motion: Button
+var _stick: Button
 var _debug_taps := 0
 var _debug_last_tap := 0.0
 
@@ -101,15 +102,24 @@ func _ready() -> void:
 	_motion.modulate = Color(1, 1, 1, 0.65)
 	_motion.pressed.connect(_on_motion_toggle)
 	add_child(_motion)
+	# The EP2 stick-mode toggle sits just above it, same quiet styling.
+	_stick = Button.new()
+	_stick.flat = true
+	_stick.custom_minimum_size = Vector2(170, 44)
+	_corner_layout(_stick, false, 1)
+	_stick.modulate = Color(1, 1, 1, 0.65)
+	_stick.pressed.connect(_on_stick_toggle)
+	add_child(_stick)
 	_refresh_motion_label()
 	Settings.settings_changed.connect(_refresh_motion_label)
 
 	get_tree().paused = true
 
 
-func _corner_layout(button: Button, right: bool) -> void:
+func _corner_layout(button: Button, right: bool, row: int = 0) -> void:
 	## Pin a corner button to the bottom edge with a 12 px margin, via
-	## explicit anchors + offsets (never position-after-preset).
+	## explicit anchors + offsets (never position-after-preset). `row`
+	## stacks buttons upward from the bottom, 48 px apart.
 	var w := button.custom_minimum_size.x
 	button.anchor_left = 1.0 if right else 0.0
 	button.anchor_right = 1.0 if right else 0.0
@@ -117,8 +127,8 @@ func _corner_layout(button: Button, right: bool) -> void:
 	button.anchor_bottom = 1.0
 	button.offset_left = -12.0 - w if right else 12.0
 	button.offset_right = -12.0 if right else 12.0 + w
-	button.offset_top = -56.0
-	button.offset_bottom = -12.0
+	button.offset_top = -56.0 - 48.0 * row
+	button.offset_bottom = -12.0 - 48.0 * row
 
 
 func _fit_to_viewport() -> void:
@@ -178,8 +188,14 @@ func _on_motion_toggle() -> void:
 	SaveManager.save_now()
 
 
+func _on_stick_toggle() -> void:
+	Settings.toggle_stick()
+	SaveManager.save_now()
+
+
 func _refresh_motion_label() -> void:
 	_motion.text = Settings.motion_label()
+	_stick.text = Settings.stick_label()
 
 
 func _on_support() -> void:

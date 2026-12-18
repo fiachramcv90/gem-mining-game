@@ -94,7 +94,13 @@ func _desired_chunks() -> Dictionary:
 	var half_view := get_viewport_rect().size * 0.5 / cam.zoom.x
 	var chunk_px := float(cfg.chunk_size * cfg.tile_px)
 	var margin := cfg.resident_margin
-	var center := player.global_position
+	# Centre on where the camera looks: the digger plus the LeadCamera's
+	# lead (its speed zoom-out is already in half_view). Read from the
+	# camera's own local position, never its screen centre — that is not
+	# valid before the camera's first update, which is exactly when
+	# warm_start runs on a mid-run restore. Smoothing lag sits well inside
+	# the one-chunk margin.
+	var center := player.global_position + cam.position
 	var c0 := Vector2i(
 		Worldgen.fdiv(int(floor(center.x - half_view.x)), int(chunk_px)) - margin,
 		Worldgen.fdiv(int(floor(center.y - half_view.y)), int(chunk_px)) - margin

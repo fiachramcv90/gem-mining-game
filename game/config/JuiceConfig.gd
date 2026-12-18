@@ -15,6 +15,15 @@ extends Resource
 @export var shake_medium := 0.5
 @export var shake_large := 0.75
 
+# --- hit-stop (EP2 phase 1: a few frames' freeze on the big breaks) -------------
+## Real-time freeze when the bit breaks into a gem / the prize / a halo tile.
+## 0 disables that beat. Halo is subtle: a vein's halo is several tiles.
+@export var hitstop_gem_secs := 0.06
+@export var hitstop_prize_secs := 0.12
+@export var hitstop_halo_secs := 0.025
+## Engine time scale during the freeze (near-zero, never zero).
+@export var hitstop_time_scale := 0.05
+
 # --- flash (one full-screen rect, fast fade) -----------------------------------
 @export var flash_fade_secs := 0.22
 @export var flash_alpha_small := 0.10
