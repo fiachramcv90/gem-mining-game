@@ -121,6 +121,7 @@ func build_envelope() -> Dictionary:
 		"settings":  # §7 reduce-motion toggle (session 6)
 		{
 			"motion_mode": Settings.motion_mode,
+			"stick_fixed": Settings.stick_fixed,  # EP2 stick mode (defensive load)
 		},
 		# --- EP1 (save_version 5) ---------------------------------------------
 		"best_haul": Leaderboard.best_haul,  # EP1-03 per-run best (spec §E3)

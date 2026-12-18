@@ -4,6 +4,53 @@ The real Godot 4.3+ project, built to
 [`wayfinder/assets/0014-final-spec.md`](../wayfinder/assets/0014-final-spec.md)
 (the binding spec) using the terms of [`CONTEXT.md`](../CONTEXT.md).
 
+## Vertical slice status (session 8 — EP2 phases 0 + 1: eyes & feel)
+
+First steps of the December 2026 review's glow-up plan. Nothing here touches
+art, economy, worldgen or the save schema version — this is controls,
+camera, juice and tooling.
+
+- **Eyes — the game can be seen without a phone.** `tools/capture/capture.sh`
+  renders the real game under a virtual display (Xvfb + Mesa software GL),
+  plays a scripted tour (`tools/capture/Tour.gd`: title → surface → hub →
+  shop → drilling → every band → Light L3) and writes one PNG per stop plus
+  `sheet.png`. It injects itself into a temp copy of `game/`, so it never
+  ships and never touches a real save. CI's new `screenshots` job runs it
+  on every push and uploads the `screenshots` artifact.
+- **Unit tests exist now.** `game/tests/TestRunner.tscn` — plain GDScript,
+  no addon, excluded from the export — covers drill targeting, the camera
+  lead, input bindings, settings and the save migrate chain (v1 → current,
+  identity, corrupt). CI runs it in the build job.
+- **Drill axis lock** (`Player.drill_lock_deg` 60): once a cell is being
+  drilled, the stick can wander 60° off that axis before the target
+  changes. Before, a thumb near a diagonal flipped the target between two
+  cells and restarted the drill each time.
+- **Drill assist** (`Player.drill_assist_min` 0.3): if the stick's main
+  axis faces open air or the shaft wall, drill along the minor axis when
+  the stick leans that way enough.
+- **Soft column snap** (`Player.align_gain` 10 / `align_max_speed` 60):
+  while drilling, the digger eases onto the target's centre line (column
+  when drilling down, row when sideways), so it never hangs between two
+  cells and the next push digs the one you meant.
+- **Rock cracks as you drill**: break-stage cracks grow on the target cell
+  (deterministic per cell), chips in the band's colour fly off the bit;
+  the gold ring stays as the exact time read.
+- **Hit-stop** (`JuiceConfig.hitstop_*`): a real-time freeze of 60 ms on a
+  gem break, 120 ms on the prize, 25 ms on a halo tile.
+- **Look-ahead camera** (`LeadCamera.gd`, knobs on the Camera2D in
+  `Player.tscn`): leads in the direction of travel (more vertically, plus
+  extra below while drilling down) and zooms out slightly at speed (3.0 →
+  2.75; held still under reduce-motion). The juice shake keeps `offset`;
+  the lead uses `position`, so they never fight. `Mine._desired_chunks`
+  now centres the resident window on digger + lead.
+- **Controls**: `move_*` actions registered in code (`InputSetup.gd`) —
+  WASD, arrows, gamepad d-pad and left stick (analog, radial dead zone).
+  **Fixed-stick mode** (accessibility, title-screen toggle "stick:
+  floating/fixed"): the base anchors low-centre, touches in the lower ~55%
+  of the screen steer relative to it. Saved as `settings.stick_fixed`
+  inside the existing dict — loaded defensively, no `save_version` bump.
+  The floating trailing stick stays the default.
+
 ## Vertical slice status (session 7)
 
 NEW in session 7 — instrumentation & hardening (spec §16's prerequisite,

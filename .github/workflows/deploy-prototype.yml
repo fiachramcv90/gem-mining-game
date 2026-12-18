@@ -81,6 +81,18 @@ jobs:
           fi
           echo "game scene loaded and ran clean (no errors)"
 
+      # Headless unit tests (game/tests/, excluded from the export): drill
+      # targeting, camera lead, input bindings, settings, the save migrate
+      # chain. Runs as a scene so the autoloads exist.
+      - name: Unit tests
+        run: |
+          cd game
+          timeout 60 godot --headless res://tests/TestRunner.tscn 2>&1 | tee test.log || true
+          if ! grep -q "tests: PASS" test.log; then
+            echo "::error::unit tests failed (see above)"
+            exit 1
+          fi
+
       - name: Export dig-feel prototype (0004, single-threaded)
         run: |
           cd prototype
