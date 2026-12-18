@@ -88,8 +88,11 @@ jobs:
         run: |
           cd game
           timeout 60 godot --headless res://tests/TestRunner.tscn 2>&1 | tee test.log || true
-          if ! grep -q "tests: PASS" test.log; then
-            echo "::error::unit tests failed (see above)"
+          # A runtime error aborts only that test_* and the runner can still
+          # print PASS, so engine/script errors fail the step too.
+          if ! grep -q "tests: PASS" test.log \
+            || grep -qiE "SCRIPT ERROR|Parse Error|Failed to load script|Invalid call|Nonexistent function|^ERROR:" test.log; then
+            echo "::error::unit tests failed or logged an error (see above)"
             exit 1
           fi
 

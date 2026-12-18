@@ -29,9 +29,11 @@ camera, juice and tooling.
   axis faces open air or the shaft wall, drill along the minor axis when
   the stick leans that way enough.
 - **Soft column snap** (`Player.align_gain` 10 / `align_max_speed` 60):
-  while drilling, the digger eases onto the target's centre line (column
-  when drilling down, row when sideways), so it never hangs between two
-  cells and the next push digs the one you meant.
+  while drilling up or down, the digger eases onto the target column's
+  centre, so it never hangs between two columns and the next push digs the
+  one you meant. Sideways drilling never snaps: vertical velocity is left
+  to gravity, so falls, fall damage and the §5 brace rule are untouched
+  (PR #83 review: an earlier row snap could stop a fall mid-air).
 - **Rock cracks as you drill**: break-stage cracks grow on the target cell
   (deterministic per cell), chips in the band's colour fly off the bit;
   the gold ring stays as the exact time read.

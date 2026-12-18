@@ -37,8 +37,10 @@ const NO_CELL := Vector2i(-9999, -9999)
 ## the stick leans that way at least this much (0..1 of full throw). Open
 ## air never triggers it — skimming a tunnel floor stays pure flight.
 @export var drill_assist_min := 0.3
-## Soft column/row snap while drilling: px/s of cross-axis correction per px
-## of offset from the target's centre line, capped at align_max_speed.
+## Soft column snap while drilling up/down: px/s of sideways correction per
+## px of offset from the target column's centre, capped at align_max_speed.
+## Never applied to vertical velocity — gravity, falls and the §5 brace
+## rule stay untouched (no row snap when drilling sideways).
 @export var align_gain := 10.0
 @export var align_max_speed := 60.0
 
@@ -80,7 +82,7 @@ func _ready() -> void:
 	InputSetup.ensure()
 	_chips = CPUParticles2D.new()
 	_chips.emitting = false
-	_chips.amount = mini(6, GameState.world.particle_cap)
+	_chips.amount = clampi(6, 1, maxi(1, GameState.world.particle_cap))
 	_chips.lifetime = 0.35
 	_chips.spread = 55.0
 	_chips.gravity = Vector2(0, 240)
@@ -244,8 +246,9 @@ static func pick_drill_target(
 	## [NO_CELL, ZERO]. pc is the digger's tile; intent the stick vector.
 	## 1. Lock: keep the current target while the stick stays within the
 	##    lock cone of its axis and the cell is still in front of the digger
-	##    (one step along the axis, at most one column/row off — the soft
-	##    snap is pulling the digger onto it).
+	##    (one step along the axis; drilling up/down it may be one column
+	##    off — the column snap is pulling the digger onto it; drilling
+	##    sideways it must be the same row — nothing pulls vertically).
 	## 2. Otherwise the dominant axis (the 0004 rule).
 	## 3. Assist: if that cell is solid but undrillable (wall, lava), the
 	##    minor axis, provided the stick leans that way at least assist_min.
@@ -274,27 +277,37 @@ static func pick_drill_target(
 static func _in_front(pc: Vector2i, cell: Vector2i, dir: Vector2i) -> bool:
 	var off := cell - pc
 	if dir.x != 0:
-		return off.x == dir.x and absi(off.y) <= 1
+		return off.x == dir.x and off.y == 0
 	return off.y == dir.y and absi(off.x) <= 1
 
 
 func _align_to_drill() -> void:
-	## Soft snap: while drilling, steer the cross axis onto the target's
-	## centre line — drilling down centres on the column, sideways on the
-	## row — so the digger never hangs between two cells and the next push
-	## digs the cell you meant. Overrides cross-axis thrust only while the
-	## axis lock holds; push past the lock cone and you are free again.
-	if not _drilling or _drill_dir == Vector2i.ZERO:
+	if not _drilling:
 		return
-	var centre := (Vector2(_drill_cell) + Vector2(0.5, 0.5)) * tile_px()
-	if _drill_dir.y != 0:
-		velocity.x = clampf(
-			(centre.x - global_position.x) * align_gain, -align_max_speed, align_max_speed
-		)
-	else:
-		velocity.y = clampf(
-			(centre.y - global_position.y) * align_gain, -align_max_speed, align_max_speed
-		)
+	velocity = aligned_velocity(
+		velocity, global_position, _drill_cell, _drill_dir, tile_px(), align_gain, align_max_speed
+	)
+
+
+static func aligned_velocity(
+	vel: Vector2,
+	pos: Vector2,
+	cell: Vector2i,
+	dir: Vector2i,
+	px: float,
+	gain: float,
+	max_speed: float
+) -> Vector2:
+	## Pure: the soft column snap. While drilling up or down, steer x onto
+	## the target column's centre so the digger never hangs between two
+	## columns and the next push digs the cell you meant (overrides sideways
+	## thrust only while the axis lock holds — push past the cone and you
+	## are free). Drilling sideways returns vel UNCHANGED: snapping y would
+	## replace gravity, stopping falls and skipping fall damage (§5).
+	if dir.y == 0:
+		return vel
+	var centre_x := (float(cell.x) + 0.5) * px
+	return Vector2(clampf((centre_x - pos.x) * gain, -max_speed, max_speed), vel.y)
 
 
 func _update_chips() -> void:

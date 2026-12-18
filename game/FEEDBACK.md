@@ -29,8 +29,14 @@ Verified here by headless tests plus rendered screenshots
 - **Hit-stop** (60 / 120 / 25 ms): does a gem break land with weight, or
   read as a stutter? Is the halo hit-stop too frequent along a vein?
 - **Cracks + chips**: readable at arm's length? Do they bury the ring?
-- **Fixed stick**: try it for one run. Is the anchor (0.5, 0.82 of the
-  screen) where your thumb rests?
+- **Fixed stick — owner sign-off needed.** Spec §2 records that a naive
+  fixed-origin stick "felt bad" in the 0004 prototype. This mode is opt-in
+  and off by default (the trailing stick is untouched), offered for
+  accessibility. Try it for one run: keep it as an option, or drop it? If
+  kept, is the anchor (0.5, 0.82 of the screen) where your thumb rests?
+- **45° thumb while drilling down**: inside the 60° lock cone the column
+  snap cancels sideways thrust — intended (stay on the column), but if it
+  feels like the digger won't let go, lower `drill_lock_deg`.
 
 ### Still standing — the §16 iPhone memory reading
 

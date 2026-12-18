@@ -38,14 +38,14 @@ func _ready() -> void:
 	get_tree().quit(0 if _failures.is_empty() else 1)
 
 
-func check(cond: bool, what: String) -> void:
+func _check(cond: bool, what: String) -> void:
 	_checks += 1
 	if not cond:
 		_failures.append("%s: %s" % [_current, what])
 
 
-func check_eq(got: Variant, want: Variant, what: String) -> void:
-	check(got == want, "%s (got %s, want %s)" % [what, str(got), str(want)])
+func _check_eq(got: Variant, want: Variant, what: String) -> void:
+	_check(got == want, "%s (got %s, want %s)" % [what, str(got), str(want)])
 
 
 # --- drill targeting (Player.pick_drill_target) ---------------------------------
@@ -69,9 +69,9 @@ func _pick(
 
 func test_drill_dominant_axis() -> void:
 	var all := [Vector2i(5, 6), Vector2i(6, 5), Vector2i(4, 5), Vector2i(5, 4)]
-	check_eq(_pick(Vector2(0, 1), all)[0], Vector2i(5, 6), "straight down digs below")
-	check_eq(_pick(Vector2(0.9, 0.3), all)[0], Vector2i(6, 5), "mostly right digs right")
-	check_eq(_pick(Vector2(-0.2, -0.9), all)[0], Vector2i(5, 4), "mostly up digs above")
+	_check_eq(_pick(Vector2(0, 1), all)[0], Vector2i(5, 6), "straight down digs below")
+	_check_eq(_pick(Vector2(0.9, 0.3), all)[0], Vector2i(6, 5), "mostly right digs right")
+	_check_eq(_pick(Vector2(-0.2, -0.9), all)[0], Vector2i(5, 4), "mostly up digs above")
 
 
 func test_drill_lock_holds_near_diagonal() -> void:
@@ -79,14 +79,14 @@ func test_drill_lock_holds_near_diagonal() -> void:
 	# old rule flipped to the right cell (and restarted the drill).
 	var all := [Vector2i(5, 6), Vector2i(6, 5)]
 	var r := _pick(Vector2(0.75, 0.66), all, Vector2i(5, 6), Vector2i(0, 1))
-	check_eq(r[0], Vector2i(5, 6), "lock keeps the cell below inside the cone")
-	check_eq(r[1], Vector2i(0, 1), "lock keeps the axis")
+	_check_eq(r[0], Vector2i(5, 6), "lock keeps the cell below inside the cone")
+	_check_eq(r[1], Vector2i(0, 1), "lock keeps the axis")
 
 
 func test_drill_lock_releases_outside_cone() -> void:
 	var all := [Vector2i(5, 6), Vector2i(6, 5)]
 	var r := _pick(Vector2(1, 0.2), all, Vector2i(5, 6), Vector2i(0, 1))
-	check_eq(r[0], Vector2i(6, 5), "pushing well past the cone retargets")
+	_check_eq(r[0], Vector2i(6, 5), "pushing well past the cone retargets")
 
 
 func test_drill_lock_tolerates_one_column_offset() -> void:
@@ -94,31 +94,78 @@ func test_drill_lock_tolerates_one_column_offset() -> void:
 	# it back over the target: the target is still in front.
 	var all := [Vector2i(4, 6)]
 	var r := _pick(Vector2(0, 1), all, Vector2i(4, 6), Vector2i(0, 1))
-	check_eq(r[0], Vector2i(4, 6), "target one column off stays locked")
+	_check_eq(r[0], Vector2i(4, 6), "target one column off stays locked")
 
 
 func test_drill_lock_drops_dug_target() -> void:
 	var r := _pick(Vector2(0, 1), [Vector2i(5, 6)], Vector2i(4, 6), Vector2i(0, 1))
-	check_eq(r[0], Vector2i(5, 6), "a target that is no longer solid is dropped")
+	_check_eq(r[0], Vector2i(5, 6), "a target that is no longer solid is dropped")
 
 
 func test_drill_assist_uses_minor_axis() -> void:
 	# Pushing mostly right into the shaft wall while leaning down onto rock.
 	var r := _pick(Vector2(0.8, 0.5), [Vector2i(5, 6)])
-	check_eq(r[0], Vector2i(5, 6), "blocked by the wall: assist drills below")
+	_check_eq(r[0], Vector2i(5, 6), "blocked by the wall: assist drills below")
 	var weak := _pick(Vector2(0.95, 0.2), [Vector2i(5, 6)])
-	check_eq(weak[0], Player.NO_CELL, "a faint lean does not trigger the assist")
+	_check_eq(weak[0], Player.NO_CELL, "a faint lean does not trigger the assist")
 
 
 func test_drill_assist_never_snags_flight() -> void:
 	# Flying right along a tunnel floor (open air ahead), thumb a bit low:
 	# must stay flight, not catch on the floor.
 	var r := _pick(Vector2(0.8, 0.5), [Vector2i(5, 6)], Player.NO_CELL, Vector2i.ZERO, false)
-	check_eq(r[0], Player.NO_CELL, "open air ahead: no assist")
+	_check_eq(r[0], Player.NO_CELL, "open air ahead: no assist")
 
 
 func test_drill_nothing_solid() -> void:
-	check_eq(_pick(Vector2(0, 1), [])[0], Player.NO_CELL, "open air: no target")
+	_check_eq(_pick(Vector2(0, 1), [])[0], Player.NO_CELL, "open air: no target")
+
+
+func test_drill_lock_sideways_needs_same_row() -> void:
+	# Drilling right, then the digger falls a row: nothing snaps it back up,
+	# so the stale target (now diagonal-above) must be dropped.
+	var all := [Vector2i(6, 4), Vector2i(6, 5)]
+	var r := _pick(Vector2(1, 0.1), all, Vector2i(6, 4), Vector2i(1, 0))
+	_check_eq(r[0], Vector2i(6, 5), "a row change retargets to the cell beside")
+
+
+# --- column snap (Player.aligned_velocity) ---------------------------------------
+
+
+func test_align_never_touches_vertical_velocity() -> void:
+	# Review of PR #83: drilling sideways used to clamp velocity.y, stopping
+	# a fall mid-air and skipping fall damage. It must leave vel untouched.
+	var falling := Vector2(10, 144.7)
+	var got := Player.aligned_velocity(
+		falling, Vector2(100, 90), Vector2i(7, 5), Vector2i(1, 0), 16.0, 10.0, 60.0
+	)
+	_check_eq(got, falling, "sideways drilling: velocity unchanged")
+
+
+func test_align_snaps_column_when_drilling_down() -> void:
+	# Column 6 centre = 104; digger at x 100 -> +4 px * gain 10 = +40 px/s.
+	var got := Player.aligned_velocity(
+		Vector2(-80, 50), Vector2(100, 90), Vector2i(6, 6), Vector2i(0, 1), 16.0, 10.0, 60.0
+	)
+	_check(is_equal_approx(got.x, 40.0), "x eases toward the column (got %s)" % str(got))
+	_check_eq(got.y, 50.0, "y untouched")
+	var far := Player.aligned_velocity(
+		Vector2.ZERO, Vector2(80, 90), Vector2i(6, 6), Vector2i(0, 1), 16.0, 10.0, 60.0
+	)
+	_check_eq(far.x, 60.0, "correction capped at max speed")
+
+
+# --- hit-stop (Juice) --------------------------------------------------------------
+
+
+func test_hitstop_always_restores_time_scale() -> void:
+	Juice.hitstop(0.001)
+	_check(Engine.time_scale < 1.0, "hit-stop slows time")
+	OS.delay_msec(5)
+	Juice._tick_hitstop()
+	_check_eq(Engine.time_scale, 1.0, "time scale restored once the stop ends")
+	Juice.hitstop(0.0)
+	_check_eq(Engine.time_scale, 1.0, "a zero-length stop does nothing")
 
 
 # --- camera lead (LeadCamera, pure parts) ---------------------------------------
@@ -134,13 +181,13 @@ func test_camera_lead_follows_and_clamps() -> void:
 	]
 	for c in cases:
 		var got := LeadCamera.lead_for(c[0], c[1], 0.3, m, 28.0)
-		check(got.is_equal_approx(c[2]), "%s (got %s)" % [c[3], str(got)])
+		_check(got.is_equal_approx(c[2]), "%s (got %s)" % [c[3], str(got)])
 
 
 func test_camera_zoom_curve() -> void:
-	check_eq(LeadCamera.zoom_for(0.0, 3.0, 2.75, 150.0), 3.0, "rest zoom when still")
-	check_eq(LeadCamera.zoom_for(300.0, 3.0, 2.75, 150.0), 2.75, "fast zoom at speed")
-	check(is_equal_approx(LeadCamera.zoom_for(75.0, 3.0, 2.75, 150.0), 2.875), "halfway")
+	_check_eq(LeadCamera.zoom_for(0.0, 3.0, 2.75, 150.0), 3.0, "rest zoom when still")
+	_check_eq(LeadCamera.zoom_for(300.0, 3.0, 2.75, 150.0), 2.75, "fast zoom at speed")
+	_check(is_equal_approx(LeadCamera.zoom_for(75.0, 3.0, 2.75, 150.0), 2.875), "halfway")
 
 
 # --- input bindings ---------------------------------------------------------------
@@ -150,9 +197,9 @@ func test_input_actions_registered_once() -> void:
 	InputSetup.ensure()
 	InputSetup.ensure()
 	for a in ["move_left", "move_right", "move_up", "move_down"]:
-		check(InputMap.has_action(a), "%s exists" % a)
+		_check(InputMap.has_action(a), "%s exists" % a)
 		# 2 keys (WASD + arrow) + d-pad + stick axis; a second ensure adds none.
-		check_eq(InputMap.action_get_events(a).size(), 4, "%s event count" % a)
+		_check_eq(InputMap.action_get_events(a).size(), 4, "%s event count" % a)
 
 
 # --- settings (EP2 stick mode, defensive load) -----------------------------------
@@ -162,11 +209,11 @@ func test_settings_stick_mode_loads_defensively() -> void:
 	var was_motion := Settings.motion_mode
 	var was_stick := Settings.stick_fixed
 	Settings.load_state({})
-	check_eq(Settings.stick_fixed, false, "missing key -> floating")
+	_check_eq(Settings.stick_fixed, false, "missing key -> floating")
 	Settings.load_state({"stick_fixed": true})
-	check_eq(Settings.stick_fixed, true, "saved true -> fixed")
+	_check_eq(Settings.stick_fixed, true, "saved true -> fixed")
 	Settings.load_state({"stick_fixed": "yes"})
-	check_eq(Settings.stick_fixed, false, "mistyped -> floating")
+	_check_eq(Settings.stick_fixed, false, "mistyped -> floating")
 	Settings.load_state({"motion_mode": was_motion, "stick_fixed": was_stick})
 
 
@@ -182,22 +229,22 @@ func test_migrate_v1_to_current() -> void:
 		"upgrades": {"drill": 1, "fuel": 0, "cargo": 0, "hull": 0, "light": 0, "hoist": false},
 	}
 	var out: Dictionary = SaveManager._migrate(v1)
-	check_eq(int(out.get("save_version", 0)), SaveManager.SAVE_VERSION, "reaches current")
-	check_eq(out.get("world_seed"), 1234, "seed untouched")
-	check_eq(out.get("wallet"), 50, "wallet untouched")
+	_check_eq(int(out.get("save_version", 0)), SaveManager.SAVE_VERSION, "reaches current")
+	_check_eq(out.get("world_seed"), 1234, "seed untouched")
+	_check_eq(out.get("wallet"), 50, "wallet untouched")
 	for k in ["stats", "milestones", "nudges", "settings", "consumables"]:
-		check(out.get(k) is Dictionary, "%s added" % k)
-	check(out.has("run"), "run key present")
-	check_eq(out.get("best_haul"), 0, "best_haul starts at 0")
-	check(not str(out.get("device_id", "")).is_empty(), "device_id minted")
-	check(str(out.get("nickname", "")).begins_with("Prospector-"), "default nickname")
+		_check(out.get(k) is Dictionary, "%s added" % k)
+	_check(out.has("run"), "run key present")
+	_check_eq(out.get("best_haul"), 0, "best_haul starts at 0")
+	_check(not str(out.get("device_id", "")).is_empty(), "device_id minted")
+	_check(str(out.get("nickname", "")).begins_with("Prospector-"), "default nickname")
 
 
 func test_migrate_current_is_identity() -> void:
 	var cur := {"save_version": SaveManager.SAVE_VERSION, "world_seed": 7, "wallet": 3}
 	var out: Dictionary = SaveManager._migrate(cur.duplicate(true))
-	check_eq(out, cur, "a current save passes through unchanged")
+	_check_eq(out, cur, "a current save passes through unchanged")
 
 
 func test_migrate_unknown_version_is_corrupt() -> void:
-	check_eq(SaveManager._migrate({"save_version": 0, "world_seed": 1}), {}, "v0 -> corrupt")
+	_check_eq(SaveManager._migrate({"save_version": 0, "world_seed": 1}), {}, "v0 -> corrupt")
