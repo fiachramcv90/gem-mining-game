@@ -14,18 +14,26 @@ extends ColorRect
 ## vision (the glimpsed-prize hook) — and lava's glow, which cuts the
 ## overlay open out to lava_glow_radius so Bedrock's headline threat can't
 ## cheap-shot.
+##
+## EP2 phase 3: the dark is the palette's plum tint, the soft edge is an
+## ordered dither in world pixels, and a headlamp beam shapes the light
+## inside the disc (never past it — the disc is the §6 contract). The beam
+## eases toward Player.facing so a turn sweeps it instead of snapping.
 
 const MAX_GLINTS := 4
 const MAX_LAVA_GLOWS := 8
 const MAX_FLARES := 4
 
-var player: Node2D
+var player: Player
 var mine: Mine
 
 ## Active EP1 flares (spec C4/EP1-10): each {pos: world Vector2, radius: world
 ## px, born: sec, dies: sec}. Dropped by the ToolRunner, fade over their life,
 ## self-remove on expiry — a scarce, placed, temporary reveal.
 var _flares: Array[Dictionary] = []
+
+## The headlamp's eased facing (world space, unit length).
+var _beam_dir := Vector2(0.0, 1.0)
 
 
 func _ready() -> void:
@@ -35,7 +43,7 @@ func _ready() -> void:
 	material = mat
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if player == null or mine == null:
 		return
 	var mat := material as ShaderMaterial
@@ -49,6 +57,19 @@ func _process(_delta: float) -> void:
 	mat.set_shader_parameter("lit_radius", GameState.lit_view_radius() * tile_px * px_per_world)
 	mat.set_shader_parameter("edge_softness", world.darkness_edge_softness * tile_px * px_per_world)
 	mat.set_shader_parameter("max_alpha", world.darkness_max_alpha)
+	mat.set_shader_parameter("dark_tint", Palette.DARK_TINT)
+	mat.set_shader_parameter("world_px", px_per_world)
+	mat.set_shader_parameter("world_origin", ct.origin)
+	mat.set_shader_parameter("dither_steps", world.darkness_dither_steps)
+
+	# The headlamp beam: ease toward the facing, then hand the shader a
+	# screen-space direction (the canvas transform has no rotation, but
+	# basis_xform keeps that honest).
+	_beam_dir = turn_toward(_beam_dir, player.facing, world.headlamp_turn_rate, delta)
+	mat.set_shader_parameter("facing", ct.basis_xform(_beam_dir).normalized())
+	mat.set_shader_parameter("cone_cos", cos(deg_to_rad(world.headlamp_half_angle_deg)))
+	mat.set_shader_parameter("rear_dim", world.headlamp_rear_dim)
+	mat.set_shader_parameter("rear_from", world.headlamp_rear_from)
 
 	# Prize glints within prize_glint_radius of the player, faded out near
 	# the edge of that reach. Prizes are singleton-rare, so first-found
@@ -87,6 +108,20 @@ func _process(_delta: float) -> void:
 	mat.set_shader_parameter("lava_radius", glow_px * px_per_world)
 
 	_update_flares(mat, ct, px_per_world)
+
+
+static func turn_toward(current: Vector2, target: Vector2, rate: float, delta: float) -> Vector2:
+	## Exponential ease of a unit direction toward target (frame-rate
+	## independent). A zero target keeps the current facing; the result is
+	## always unit length, and a 180° flip still turns (via the slerp).
+	if target.length_squared() < 0.0001:
+		return current
+	var to := target.normalized()
+	var from := current.normalized() if current.length_squared() > 0.0001 else to
+	var t := 1.0 - exp(-maxf(rate, 0.0) * maxf(delta, 0.0))
+	if from.dot(to) < -0.999:
+		from = from.rotated(0.01)  # break the antiparallel tie for slerp
+	return from.slerp(to, t).normalized()
 
 
 func add_flare(world_pos: Vector2, radius_tiles: float, duration: float) -> void:

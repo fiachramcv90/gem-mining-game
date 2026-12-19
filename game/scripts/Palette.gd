@@ -59,6 +59,14 @@ const DIGGER_GLASS := Color8(0x8F, 0xD3, 0xFF)
 const FLAME_HOT := Color8(0xF9, 0xC2, 0x2B)
 const FLAME_MID := Color8(0xFB, 0x6B, 0x1D)
 
+## Darkness & tunnels (EP2 phase 3): the dark is a plum TINT, never black —
+## the palette's deepest swatch — and dug-out air shows a cool indigo
+## backwall with chisel marks instead of the engine's grey clear colour.
+const DARK_TINT := Color8(0x2E, 0x22, 0x2F)
+const BACKWALL := Color8(0x32, 0x33, 0x53)
+const BACKWALL_CHISEL := Color8(0x3E, 0x35, 0x46)
+const BACKWALL_SEAM := Color8(0x2E, 0x22, 0x2F)
+
 ## Sky & surface (grey-box world dressing).
 const SKY_HIGH := Color8(0x4D, 0x9B, 0xE6)
 const SKY_LOW := Color8(0x8F, 0xD3, 0xFF)

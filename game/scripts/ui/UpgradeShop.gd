@@ -380,7 +380,7 @@ func refresh() -> void:
 			buy.text = "MAX"
 			UITheme.style_price_button(buy, UITheme.Price.DONE)
 		else:
-			effect.text = "%s  →  %s" % [_effect_text(track, level), _effect_text(track, level + 1)]
+			effect.text = "%s  »  %s" % [_effect_text(track, level), _effect_text(track, level + 1)]
 			buy.text = "$%d" % price
 			UITheme.style_price_button(
 				buy, UITheme.Price.AFFORD if price <= Wallet.money else UITheme.Price.POOR
@@ -404,7 +404,7 @@ func _refresh_hoist() -> void:
 		buy.text = "OWNED"
 		UITheme.style_price_button(buy, UITheme.Price.DONE)
 	else:
-		effect.text = "self-powered climb  →  ×%.1f fuel & time" % factor
+		effect.text = "self-powered climb  »  ×%.1f fuel & time" % factor
 		var cost := Upgrades.hoist_cost()
 		buy.text = "$%d" % cost
 		UITheme.style_price_button(
