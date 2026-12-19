@@ -70,3 +70,16 @@ extends Resource
 ## IS the tell-hiding contract — outside the light, nothing renders.
 @export var darkness_edge_softness := 1.5
 @export var darkness_max_alpha := 1.0
+## EP2 phase 3 — the headlamp and the dither (implementation knobs, not
+## Appendix A). The lit disc above stays the guaranteed minimum on every
+## side (falls, tells, the brace rule all read it); the headlamp only ADDS
+## reach in the facing direction: up to headlamp_reach_frac × the lit
+## radius at the cone's centre, fading out by headlamp_half_angle_deg.
+## headlamp_reach_frac 0 restores the exact pre-EP2 disc.
+@export var headlamp_reach_frac := 0.45
+@export var headlamp_half_angle_deg := 34.0
+## How fast the cone swings to a new facing, per second (exponential).
+@export var headlamp_turn_rate := 9.0
+## The soft edge is drawn as an ordered (4×4 Bayer) dither in world pixels
+## with this many tone steps — chunky pixel-art falloff, not a gradient.
+@export var darkness_dither_steps := 4

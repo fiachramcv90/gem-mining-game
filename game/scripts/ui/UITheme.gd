@@ -3,8 +3,9 @@ extends RefCounted
 ## The shared UI theme (feedback #4: hub/shop/log layout & typography) —
 ## one code-built Theme on the Palette so every panel reads as the same
 ## game: dark panels, warm gold accents, chunky touch-sized buttons.
-## Applied to each code-built panel root; still default-font (a pixel font
-## is a later asset decision), so typography here is size/colour/spacing.
+## Applied to each code-built panel root. EP2 phase 4: square pixel plates
+## (no rounded corners) and the project font, Pixelify Sans (set in
+## project.godot), so every panel matches the in-run instrument cluster.
 
 ## Price-button states (the shop's at-a-glance affordability read, spec §4
 ## presentation): AFFORD pops gold, POOR shows the price dimmed, DONE reads
@@ -21,7 +22,7 @@ static func build() -> Theme:
 	)
 	panel.border_color = Palette.UI_PANEL_BORDER
 	panel.set_border_width_all(2)
-	panel.set_corner_radius_all(8)
+	panel.set_corner_radius_all(0)
 	panel.content_margin_left = 18.0
 	panel.content_margin_right = 18.0
 	panel.content_margin_top = 16.0
@@ -54,6 +55,20 @@ static func style_title(label: Label, color: Color = Palette.UI_GOLD) -> void:
 	label.add_theme_color_override("font_color", color)
 
 
+static func text_plate(rim: Color, border: int) -> StyleBoxFlat:
+	## The plate every floating line sits on (banner, ghost hints): the dark
+	## tint, a coloured rim, room around the text, square corners.
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(Palette.DARK_TINT, 0.94)
+	box.border_color = rim
+	box.set_border_width_all(border)
+	box.content_margin_left = 14.0
+	box.content_margin_right = 14.0
+	box.content_margin_top = 6.0
+	box.content_margin_bottom = 6.0
+	return box
+
+
 static func row_box() -> StyleBoxFlat:
 	## A subtle inset card for list rows (the shop's track cards): darker
 	## than the panel, thin border, tighter margins than the panel box.
@@ -61,7 +76,7 @@ static func row_box() -> StyleBoxFlat:
 	box.bg_color = Palette.UI_PANEL_BG.darkened(0.25)
 	box.border_color = Palette.UI_PANEL_BORDER
 	box.set_border_width_all(1)
-	box.set_corner_radius_all(6)
+	box.set_corner_radius_all(0)
 	box.content_margin_left = 10.0
 	box.content_margin_right = 10.0
 	box.content_margin_top = 8.0
@@ -98,7 +113,7 @@ static func _button_box(bg: Color) -> StyleBoxFlat:
 	box.bg_color = bg
 	box.border_color = Palette.UI_PANEL_BORDER
 	box.set_border_width_all(1)
-	box.set_corner_radius_all(6)
+	box.set_corner_radius_all(0)
 	box.content_margin_left = 12.0
 	box.content_margin_right = 12.0
 	box.content_margin_top = 8.0

@@ -56,6 +56,7 @@ func _ready() -> void:
 	_refusal.custom_minimum_size = Vector2(210, 0)
 	_refusal.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_refusal.modulate = Color(1, 1, 1, 0)
+	_refusal.add_theme_stylebox_override("normal", UITheme.text_plate(Palette.UI_DANGER, 2))
 	add_child(_refusal)
 
 	_gear_ghost = _build_ghost("your gear — tap to use", 210.0)
@@ -95,12 +96,14 @@ func _pin_top_right(node: Control, top: float) -> void:
 func _build_ghost(text: String, top: float) -> Label:
 	var ghost := Label.new()
 	ghost.text = text
-	ghost.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	ghost.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	ghost.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	ghost.offset_top = top
-	ghost.offset_bottom = top + 34.0
 	ghost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ghost.add_theme_font_size_override("font_size", 15)
 	ghost.add_theme_color_override("font_color", Palette.UI_GOLD)
+	# EP2 phase 4: every floating line sits on a plate.
+	ghost.add_theme_stylebox_override("normal", UITheme.text_plate(Palette.UI_GOLD, 2))
 	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ghost.modulate = Color(1, 1, 1, 0)
 	add_child(ghost)

@@ -9,6 +9,12 @@ shader_type canvas_item;
 // This is §7's one-reused-shader budget: pure GPU fragment work, no
 // per-frame CPU pixels.
 //
+// EP2 phase 3 look: the dark is the palette's plum (dark_tint), never
+// black; the soft edge is an ordered 4×4 Bayer dither quantised to
+// dither_steps tones and anchored to WORLD pixels (so it never swims as the
+// camera moves); and a headlamp cone adds reach in the facing direction on
+// top of the lit disc, which stays the guaranteed minimum on every side.
+//
 // All positions/lengths are in the viewport's logical pixel space (the
 // stretch-mode canvas space the CanvasLayer draws in); the script converts
 // world -> screen via the canvas transform, so camera zoom is included.
@@ -18,6 +24,19 @@ uniform vec2 light_pos = vec2(220.0, 440.0);
 uniform float lit_radius = 672.0;
 uniform float edge_softness = 72.0;
 uniform float max_alpha = 1.0;
+uniform vec4 dark_tint : source_color = vec4(0.18, 0.133, 0.184, 1.0);
+
+// Headlamp: facing (unit, screen space), extra reach at the cone centre
+// (logical px), and the cosine of the half-angle where the bonus is gone.
+uniform vec2 facing = vec2(0.0, 1.0);
+uniform float cone_reach = 0.0;
+uniform float cone_cos = 0.83;
+
+// Dither: world pixel size in logical px and the screen position of world
+// (0,0), so the Bayer cell is a world pixel. steps <= 0 = smooth (legacy).
+uniform float world_px = 3.0;
+uniform vec2 world_origin = vec2(0.0);
+uniform int dither_steps = 4;
 
 uniform int glint_count = 0;
 uniform vec2 glint_pos[4];
@@ -41,10 +60,24 @@ uniform vec2 flare_pos[4];
 uniform float flare_radius[4];
 uniform float flare_strength[4];
 
+const float BAYER[16] = {
+	0.0, 8.0, 2.0, 10.0,
+	12.0, 4.0, 14.0, 6.0,
+	3.0, 11.0, 1.0, 9.0,
+	15.0, 7.0, 13.0, 5.0
+};
+
 void fragment() {
 	vec2 p = UV * view_size;
-	float dist = distance(p, light_pos);
-	float dark = smoothstep(lit_radius - edge_softness, lit_radius, dist) * max_alpha;
+	vec2 to_p = p - light_pos;
+	float dist = length(to_p);
+
+	// The lit radius in this direction: the disc, plus the headlamp bonus
+	// fading from the cone's centre line to its edge.
+	float along = dist > 0.001 ? dot(to_p / dist, facing) : 1.0;
+	float in_cone = smoothstep(cone_cos, mix(cone_cos, 1.0, 0.6), along);
+	float radius = lit_radius + cone_reach * in_cone;
+	float dark = smoothstep(radius - edge_softness, radius, dist);
 
 	float glow = 0.0;
 	for (int i = 0; i < glint_count; i++) {
@@ -84,11 +117,22 @@ void fragment() {
 	}
 	dark *= 1.0 - flare_reveal;
 
-	// In the dark (alpha 1) the glint mixes gold into the black; in the lit
-	// area it lays a soft gold sparkle over the world. Lava's heat tint
-	// rides the same output.
-	COLOR = vec4(
-		glint_color.rgb * glow + lava_color.rgb * heat,
-		clamp(dark + glow + heat_a, 0.0, 1.0)
-	);
+	// Quantise the edge to a few tones and dither them in world pixels: a
+	// pixel is either fully tinted or clear, never half-transparent, so
+	// beyond the radius (dark == 1) every pixel stays opaque — the
+	// tell-hiding contract is unchanged.
+	if (dither_steps > 0) {
+		float steps = float(dither_steps);
+		float q = floor(dark * steps + 0.5) / steps;
+		ivec2 cell = ivec2(floor((p - world_origin) / max(world_px, 0.001)));
+		float threshold = (BAYER[(cell.x & 3) + (cell.y & 3) * 4] + 0.5) / 16.0;
+		dark = q > threshold ? 1.0 : 0.0;
+	}
+	dark *= max_alpha;
+
+	// In the dark the tint shows with the glint's gold mixed in; in the lit
+	// area the glint lays a soft gold sparkle over the world. Lava's heat
+	// tint rides the same output.
+	vec3 rgb = dark_tint.rgb * dark + glint_color.rgb * glow + lava_color.rgb * heat;
+	COLOR = vec4(min(rgb, vec3(1.0)), clamp(dark + glow + heat_a, 0.0, 1.0));
 }

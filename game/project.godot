@@ -40,6 +40,12 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
 window/handheld/orientation="portrait"
 
+[gui]
+
+; EP2 phase 4: Pixelify Sans (SIL OFL 1.1, fonts/OFL.txt) is the project
+; font — every Label, Button and ThemeDB.fallback_font draw uses it.
+theme/custom_font="res://fonts/PixelifySans.ttf"
+
 [input_devices]
 
 ; Touch-first (spec §2); mouse/keyboard fall out free on desktop.
@@ -48,6 +54,9 @@ pointing/emulate_mouse_from_touch=true
 
 [rendering]
 
+; EP2 phase 3: never the engine grey — the backwall shader covers the
+; screen, this is only the fallback for the first frame.
+environment/defaults/default_clear_color=Color(0.196, 0.2, 0.325, 1)
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/canvas_textures/default_texture_filter=0

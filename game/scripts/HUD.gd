@@ -19,7 +19,7 @@ const BANNER_FADE_IN := 0.25
 const BANNER_HOLD := 2.2
 const BANNER_FADE_OUT := 0.5
 
-var _readout: Control
+var _readout: Readout
 var _hub_panel: Control
 var _hub_wallet: Label
 var _hub_cargo: Label
@@ -63,10 +63,9 @@ var _fuel_pulsing := false
 func _ready() -> void:
 	_theme = UITheme.build()
 
-	_readout = Control.new()
-	_readout.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_readout.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_readout.draw.connect(_draw_readout)
+	# The in-run instrument cluster + depth rail (EP2 phase 4): redraws
+	# itself every frame.
+	_readout = Readout.new()
 	add_child(_readout)
 
 	_hub_panel = _build_hub_panel()
@@ -121,7 +120,6 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_tick_ghost_line(delta)
 	_tick_fuel_warning()
-	_readout.queue_redraw()
 
 
 func set_tool_runner(runner: ToolRunner) -> void:
@@ -141,13 +139,9 @@ func is_idle() -> bool:
 
 
 func _roundtrip_pulse_active() -> bool:
-	## The round-trip warning condition (spec §9): remaining fuel approaches
-	## the estimated ascent cost from the current depth.
-	if GameState.depth <= 0:
-		return false
-	var eco := GameState.economy
-	var ascent_cost := GameState.depth * eco.fuel_ascent_per_tile * Upgrades.ascent_factor()
-	return GameState.fuel < ascent_cost * eco.roundtrip_pulse_threshold
+	## The round-trip warning condition (spec §9) — one definition, shared
+	## with the gauge that draws the pulse.
+	return Readout.roundtrip_pulse_active()
 
 
 func _tick_fuel_warning() -> void:
@@ -156,60 +150,6 @@ func _tick_fuel_warning() -> void:
 	if pulsing and not _fuel_pulsing:
 		Sfx.play("warning")
 	_fuel_pulsing = pulsing
-
-
-# --- readout: fuel / hull / cargo / depth / wallet ---------------------------
-
-
-func _draw_readout() -> void:
-	var font := ThemeDB.fallback_font
-	var fuel_cap := float(Upgrades.fuel_capacity())
-	var hull_cap := float(Upgrades.hull_capacity())
-
-	# The round-trip warning (spec §9): the fuel gauge pulses when what's
-	# left approaches the estimated cost of the climb home.
-	var fuel_color := Palette.UI_FUEL
-	if _roundtrip_pulse_active():
-		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)
-		fuel_color = Palette.UI_DANGER.lerp(Palette.PRIZE_DEEP, pulse)
-
-	_bar(Vector2(12, 12), "FUEL", GameState.fuel / fuel_cap, fuel_color, font)
-	_bar(Vector2(12, 34), "HULL", GameState.hull / hull_cap, Palette.UI_GOOD, font)
-
-	var cargo_text := "CARGO %d/%d" % [GameState.cargo.size(), Upgrades.cargo_slots()]
-	if GameState.cargo.size() >= Upgrades.cargo_slots():
-		cargo_text += "  HOLD FULL"
-	_readout.draw_string(
-		font, Vector2(12, 72), cargo_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE
-	)
-	_readout.draw_string(
-		font,
-		Vector2(12, 92),
-		"DEPTH %dm" % GameState.depth,
-		HORIZONTAL_ALIGNMENT_LEFT,
-		-1,
-		14,
-		Color.WHITE
-	)
-	_readout.draw_string(
-		font,
-		Vector2(12, 112),
-		"$%d" % Wallet.money,
-		HORIZONTAL_ALIGNMENT_LEFT,
-		-1,
-		14,
-		Palette.UI_GOLD
-	)
-
-
-func _bar(pos: Vector2, label: String, frac: float, color: Color, font: Font) -> void:
-	var size := Vector2(150, 14)
-	_readout.draw_rect(Rect2(pos, size), Color(0, 0, 0, 0.55), true)
-	_readout.draw_rect(Rect2(pos, Vector2(size.x * clampf(frac, 0.0, 1.0), size.y)), color, true)
-	_readout.draw_rect(Rect2(pos, size), Color(1, 1, 1, 0.5), false, 1.0)
-	_readout.draw_string(
-		font, pos + Vector2(4, 11), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1, 0.9)
-	)
 
 
 # --- placeholder surface hub --------------------------------------------------
@@ -332,6 +272,8 @@ func _flash_banked(value: int) -> void:
 	float_label.text = "+$%d" % value
 	float_label.add_theme_font_size_override("font_size", 22)
 	float_label.modulate = Color(1.0, 0.85, 0.3)
+	float_label.add_theme_color_override("font_outline_color", Palette.DARK_TINT)
+	float_label.add_theme_constant_override("outline_size", 6)
 	float_label.position = Vector2(_hub_wallet.size.x * 0.5 - 24.0, -12.0)
 	_hub_wallet.add_child(float_label)
 	var rise := create_tween()
@@ -406,14 +348,19 @@ func _dismiss_lost() -> void:
 
 func _build_banner() -> Label:
 	var banner := Label.new()
-	# Full-width strip via offsets (position would bake in the zero size the
-	# label still has during _ready).
-	banner.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	banner.offset_top = 150.0
-	banner.offset_bottom = 190.0
+	# Under the instrument cluster, the cluster's width (clear of the EP1
+	# gear slots on the right), on a gold-rimmed plate (EP2 phase 4: plates
+	# behind all text — gold on sky was illegible). Offsets, not position
+	# (the label is still 0×0 in _ready).
+	banner.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	banner.offset_left = Readout.PLATE_POS.x
+	banner.offset_right = Readout.PLATE_POS.x + Readout.PLATE_W
+	banner.offset_top = 136.0
+	banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.add_theme_font_size_override("font_size", 16)
 	banner.add_theme_color_override("font_color", Palette.UI_GOLD)
+	banner.add_theme_stylebox_override("normal", UITheme.text_plate(Palette.UI_GOLD, 3))
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	banner.modulate = Color(1.0, 1.0, 1.0, 0.0)
 	return banner
@@ -464,11 +411,12 @@ func _on_best_haul_improved(value: int) -> void:
 func _build_ghost_line() -> Label:
 	var ghost := Label.new()
 	ghost.text = "push to fly · hold into rock to dig"
-	ghost.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	ghost.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	ghost.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	ghost.offset_top = 300.0
-	ghost.offset_bottom = 340.0
 	ghost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ghost.add_theme_font_size_override("font_size", 14)
+	ghost.add_theme_stylebox_override("normal", UITheme.text_plate(Palette.UI_PANEL_BORDER, 2))
 	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ghost.modulate = Color(1, 1, 1, 0.0)
 	return ghost

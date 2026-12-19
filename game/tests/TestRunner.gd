@@ -1,3 +1,5 @@
+# gdlint: disable=max-public-methods
+# (every test_* is public by design: the runner discovers them by name)
 extends Node
 ## Headless unit tests — no plugin, no addon: run the scene, every method
 ## named test_* runs, failures print, the process exits 1 if any failed.
@@ -248,3 +250,75 @@ func test_migrate_current_is_identity() -> void:
 
 func test_migrate_unknown_version_is_corrupt() -> void:
 	_check_eq(SaveManager._migrate({"save_version": 0, "world_seed": 1}), {}, "v0 -> corrupt")
+
+
+# --- EP2 phase 3: the headlamp ------------------------------------------------------
+
+
+func test_headlamp_turn_eases_and_stays_unit() -> void:
+	var down := Vector2(0, 1)
+	_check_eq(
+		DarknessOverlay.turn_toward(down, Vector2.ZERO, 9.0, 0.1), down, "zero target keeps facing"
+	)
+	var step := DarknessOverlay.turn_toward(down, Vector2(1, 0), 9.0, 1.0 / 60.0)
+	_check(step.x > 0.0 and step.y > step.x, "one frame turns partway (%s)" % str(step))
+	_check(is_equal_approx(step.length(), 1.0), "result is unit length")
+	var settled := DarknessOverlay.turn_toward(down, Vector2(3, 0), 9.0, 5.0)
+	_check(settled.distance_to(Vector2(1, 0)) < 0.01, "long dt settles on the target")
+	var flip := DarknessOverlay.turn_toward(down, Vector2(0, -1), 9.0, 0.1)
+	_check(flip.distance_to(down) > 0.05, "a 180° flip still turns")
+
+
+# --- EP2 phase 4: the instrument cluster ---------------------------------------------
+
+
+func test_readout_home_line() -> void:
+	_check_eq(Readout.home_frac(0, 80.0, 0.7, 1.0), 0.0, "no home line at the surface")
+	_check(is_equal_approx(Readout.home_frac(40, 80.0, 0.7, 1.0), 0.35), "40 tiles × 0.7 / 80")
+	_check(is_equal_approx(Readout.home_frac(40, 80.0, 0.7, 0.5), 0.175), "the hoist halves it")
+	_check_eq(Readout.home_frac(500, 80.0, 0.7, 1.0), 1.0, "a climb past the tank pins to the end")
+
+
+func test_readout_fuel_segments() -> void:
+	_check_eq(Readout.lit_segments(0.0, 20), 0, "empty is empty")
+	_check_eq(Readout.lit_segments(0.001, 20), 1, "any fuel lights a segment")
+	_check_eq(Readout.lit_segments(0.5, 20), 10, "half")
+	_check_eq(Readout.lit_segments(1.0, 20), 20, "full")
+
+
+func test_readout_hull_plates() -> void:
+	var fills := Readout.plate_fills(100.0, 100.0, 5)
+	_check_eq(Array(fills), [1.0, 1.0, 1.0, 1.0, 1.0], "full hull, five full plates")
+	fills = Readout.plate_fills(50.0, 100.0, 5)
+	_check(is_equal_approx(fills[2], 0.5) and fills[3] == 0.0, "half hull: 2.5 plates")
+	_check_eq(Array(Readout.plate_fills(0.0, 100.0, 5)), [0.0, 0.0, 0.0, 0.0, 0.0], "no hull")
+
+
+func test_readout_pip_grid_fits_every_cargo_tier() -> void:
+	var g := Readout.pip_grid(12, 250.0)
+	_check_eq([g["size"], g["rows"]], [Readout.PIP_MAX, 1], "12 slots: one row of full-size pips")
+	for slots in [20, 32, 50, 75]:
+		g = Readout.pip_grid(slots, 250.0)
+		var width := int(g["per_row"]) * (float(g["size"]) + Readout.PIP_GAP) - Readout.PIP_GAP
+		_check(int(g["rows"]) <= Readout.PIP_ROWS_MAX, "%d slots fit the rows" % slots)
+		_check(
+			width <= 250.0 and int(g["per_row"]) * int(g["rows"]) >= slots, "%d slots fit" % slots
+		)
+
+
+func test_readout_depth_rail_and_bands() -> void:
+	var edges := PackedInt32Array([0, 40, 120, 260, 450, 700])
+	_check_eq(Readout.band_index(0, edges), 0, "surface is topsoil")
+	_check_eq(Readout.band_index(40, edges), 1, "an edge belongs to the band below")
+	_check_eq(Readout.band_index(312, edges), 3, "312 m is granite")
+	_check_eq(Readout.band_index(9999, edges), 4, "past the bottom stays bedrock")
+	_check(is_equal_approx(Readout.rail_frac(350, 700), 0.5), "rail halfway")
+	_check_eq(Readout.rail_frac(900, 700), 1.0, "rail pins at the bottom")
+
+
+func test_readout_money_text() -> void:
+	_check_eq(Readout.money_text(0), "$0", "zero")
+	_check_eq(Readout.money_text(999), "$999", "no separator under 1000")
+	_check_eq(Readout.money_text(1240), "$1,240", "thousands")
+	_check_eq(Readout.money_text(1234567), "$1,234,567", "millions")
+	_check_eq(Readout.money_text(-5), "-$5", "negative")
