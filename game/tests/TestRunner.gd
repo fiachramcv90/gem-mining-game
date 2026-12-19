@@ -326,26 +326,26 @@ func test_readout_money_text() -> void:
 func test_ui_strings_only_use_glyphs_the_font_has() -> void:
 	# Pixelify Sans has no arrows or stars, and the engine font is not
 	# reachable as a fallback once it is the project font: a missing glyph
-	# draws as a box on the web. Scan every quoted string in the scripts.
+	# draws as a box on the web. Scan every quoted string in scripts and
+	# scenes, whole lines (comments too: a false alarm beats a miss).
 	var font := load("res://fonts/PixelifySans.ttf") as Font
 	var missing := {}
-	var quoted := RegEx.create_from_string('"([^"]*)"')
-	for path in _gd_files("res://scripts"):
+	var quoted := RegEx.create_from_string('"((?:[^"\\\\]|\\\\.)*)"')
+	for path in _text_files("res://"):
 		for line in FileAccess.get_file_as_string(path).split("\n"):
-			if line.strip_edges().begins_with("#"):
-				continue
-			for m in quoted.search_all(line.split(" #")[0]):
+			for m in quoted.search_all(line):
 				for ch in m.get_string(1):
 					if ch.unicode_at(0) > 127 and not font.has_char(ch.unicode_at(0)):
 						missing[ch] = path
 	_check(missing.is_empty(), "every UI glyph is in Pixelify Sans (missing: %s)" % str(missing))
 
 
-func _gd_files(dir: String) -> Array[String]:
+func _text_files(dir: String) -> Array[String]:
 	var out: Array[String] = []
 	for f in DirAccess.get_files_at(dir):
-		if f.ends_with(".gd"):
+		if f.get_extension() in ["gd", "tscn", "tres"]:
 			out.append(dir.path_join(f))
 	for d in DirAccess.get_directories_at(dir):
-		out.append_array(_gd_files(dir.path_join(d)))
+		if not d.begins_with(".") and d != "addons":
+			out.append_array(_text_files(dir.path_join(d)))
 	return out

@@ -22,7 +22,10 @@ Checked here by tests and rendered screenshots, not yet on a phone:
 
 - **Headlamp cone** (`headlamp_rear_dim` 0.25): it only shapes the light
   inside the lit disc (behind you dims a little) and never shows more of the
-  dark. Does the swing with your facing feel natural, or busy?
+  dark. Does the swing with your facing feel natural, or busy? Behind you,
+  the outer half of the disc is dimmed with a light dither (about 1 pixel
+  in 4); tells there still show, but if they feel harder to spot, set
+  `headlamp_rear_dim` to 0 for the plain disc.
   (`headlamp_turn_rate` 9.) If you'd like the beam to really see further
   ahead, that's a gameplay change to the darkness rule: say so and it gets
   its own spec note.
