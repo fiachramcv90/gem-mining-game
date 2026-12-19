@@ -295,15 +295,14 @@ func test_readout_hull_plates() -> void:
 
 
 func test_readout_pip_grid_fits_every_cargo_tier() -> void:
-	var g := Readout.pip_grid(12, 250.0)
+	var w := Readout.pip_width()
+	var g := Readout.pip_grid(12, w)
 	_check_eq([g["size"], g["rows"]], [Readout.PIP_MAX, 1], "12 slots: one row of full-size pips")
 	for slots in [20, 32, 50, 75]:
-		g = Readout.pip_grid(slots, 250.0)
+		g = Readout.pip_grid(slots, w)
 		var width := int(g["per_row"]) * (float(g["size"]) + Readout.PIP_GAP) - Readout.PIP_GAP
 		_check(int(g["rows"]) <= Readout.PIP_ROWS_MAX, "%d slots fit the rows" % slots)
-		_check(
-			width <= 250.0 and int(g["per_row"]) * int(g["rows"]) >= slots, "%d slots fit" % slots
-		)
+		_check(width <= w and int(g["per_row"]) * int(g["rows"]) >= slots, "%d slots fit" % slots)
 
 
 func test_readout_depth_rail_and_bands() -> void:
@@ -322,3 +321,31 @@ func test_readout_money_text() -> void:
 	_check_eq(Readout.money_text(1240), "$1,240", "thousands")
 	_check_eq(Readout.money_text(1234567), "$1,234,567", "millions")
 	_check_eq(Readout.money_text(-5), "-$5", "negative")
+
+
+func test_ui_strings_only_use_glyphs_the_font_has() -> void:
+	# Pixelify Sans has no arrows or stars, and the engine font is not
+	# reachable as a fallback once it is the project font: a missing glyph
+	# draws as a box on the web. Scan every quoted string in the scripts.
+	var font := load("res://fonts/PixelifySans.ttf") as Font
+	var missing := {}
+	var quoted := RegEx.create_from_string('"([^"]*)"')
+	for path in _gd_files("res://scripts"):
+		for line in FileAccess.get_file_as_string(path).split("\n"):
+			if line.strip_edges().begins_with("#"):
+				continue
+			for m in quoted.search_all(line.split(" #")[0]):
+				for ch in m.get_string(1):
+					if ch.unicode_at(0) > 127 and not font.has_char(ch.unicode_at(0)):
+						missing[ch] = path
+	_check(missing.is_empty(), "every UI glyph is in Pixelify Sans (missing: %s)" % str(missing))
+
+
+func _gd_files(dir: String) -> Array[String]:
+	var out: Array[String] = []
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(".gd"):
+			out.append(dir.path_join(f))
+	for d in DirAccess.get_directories_at(dir):
+		out.append_array(_gd_files(dir.path_join(d)))
+	return out

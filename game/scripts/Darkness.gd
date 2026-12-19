@@ -16,9 +16,9 @@ extends ColorRect
 ## cheap-shot.
 ##
 ## EP2 phase 3: the dark is the palette's plum tint, the soft edge is an
-## ordered dither in world pixels, and a headlamp cone adds reach in the
-## facing direction (the disc stays the minimum on every side). The cone
-## eases toward Player.facing so a turn sweeps the beam instead of snapping.
+## ordered dither in world pixels, and a headlamp beam shapes the light
+## inside the disc (never past it — the disc is the §6 contract). The beam
+## eases toward Player.facing so a turn sweeps it instead of snapping.
 
 const MAX_GLINTS := 4
 const MAX_LAVA_GLOWS := 8
@@ -62,14 +62,14 @@ func _process(delta: float) -> void:
 	mat.set_shader_parameter("world_origin", ct.origin)
 	mat.set_shader_parameter("dither_steps", world.darkness_dither_steps)
 
-	# The headlamp cone: ease toward the facing, then hand the shader a
+	# The headlamp beam: ease toward the facing, then hand the shader a
 	# screen-space direction (the canvas transform has no rotation, but
-	# basis_xform keeps that honest) and the bonus reach in logical px.
+	# basis_xform keeps that honest).
 	_beam_dir = turn_toward(_beam_dir, player.facing, world.headlamp_turn_rate, delta)
-	var lit_px := GameState.lit_view_radius() * tile_px * px_per_world
 	mat.set_shader_parameter("facing", ct.basis_xform(_beam_dir).normalized())
-	mat.set_shader_parameter("cone_reach", lit_px * world.headlamp_reach_frac)
 	mat.set_shader_parameter("cone_cos", cos(deg_to_rad(world.headlamp_half_angle_deg)))
+	mat.set_shader_parameter("rear_dim", world.headlamp_rear_dim)
+	mat.set_shader_parameter("rear_from", world.headlamp_rear_from)
 
 	# Prize glints within prize_glint_radius of the player, faded out near
 	# the edge of that reach. Prizes are singleton-rare, so first-found

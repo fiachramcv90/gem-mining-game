@@ -44,6 +44,6 @@ the world art and light, and gets its own spec pass before any code.
 ## Not changed
 
 The §9 hub census (four actions + Miner's Log + ♥ + 💾), the economy, the
-darkness-hides-tells rule (the new headlamp only adds reach beyond the lit
-disc, see `WorldgenConfig.headlamp_reach_frac`), and the §12 streaming
-window.
+darkness-hides-tells rule (the new headlamp is looks only: it dims the half
+behind you inside the lit disc and never reveals past it, see
+`WorldgenConfig.headlamp_rear_dim`), and the §12 streaming window.

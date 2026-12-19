@@ -12,8 +12,10 @@ shader_type canvas_item;
 // EP2 phase 3 look: the dark is the palette's plum (dark_tint), never
 // black; the soft edge is an ordered 4×4 Bayer dither quantised to
 // dither_steps tones and anchored to WORLD pixels (so it never swims as the
-// camera moves); and a headlamp cone adds reach in the facing direction on
-// top of the lit disc, which stays the guaranteed minimum on every side.
+// camera moves); and a headlamp BEAM shapes the light INSIDE the lit disc:
+// outside the cone, the outer part of the disc gets a light rear_dim tint.
+// The beam never reaches past the lit radius — the disc is exactly the §6
+// visibility contract (and the brace rule's radius), on every side.
 //
 // All positions/lengths are in the viewport's logical pixel space (the
 // stretch-mode canvas space the CanvasLayer draws in); the script converts
@@ -26,11 +28,13 @@ uniform float edge_softness = 72.0;
 uniform float max_alpha = 1.0;
 uniform vec4 dark_tint : source_color = vec4(0.18, 0.133, 0.184, 1.0);
 
-// Headlamp: facing (unit, screen space), extra reach at the cone centre
-// (logical px), and the cosine of the half-angle where the bonus is gone.
+// Headlamp: facing (unit, screen space), the cosine of the cone's
+// half-angle, the rear tint's strength (0 = no beam, plain disc) and where
+// it starts, as a fraction of the lit radius.
 uniform vec2 facing = vec2(0.0, 1.0);
-uniform float cone_reach = 0.0;
 uniform float cone_cos = 0.83;
+uniform float rear_dim = 0.25;
+uniform float rear_from = 0.5;
 
 // Dither: world pixel size in logical px and the screen position of world
 // (0,0), so the Bayer cell is a world pixel. steps <= 0 = smooth (legacy).
@@ -72,12 +76,18 @@ void fragment() {
 	vec2 to_p = p - light_pos;
 	float dist = length(to_p);
 
-	// The lit radius in this direction: the disc, plus the headlamp bonus
-	// fading from the cone's centre line to its edge.
+	float dark = smoothstep(lit_radius - edge_softness, lit_radius, dist);
+
+	// The beam: inside the disc, away from the cone, the outer ring takes a
+	// light tint so the lamp reads. Never more than rear_dim, never past the
+	// disc. Edges are kept strictly ordered (smoothstep is undefined when
+	// edge0 >= edge1: a zero half-angle, or a disc smaller than its edge).
 	float along = dist > 0.001 ? dot(to_p / dist, facing) : 1.0;
-	float in_cone = smoothstep(cone_cos, mix(cone_cos, 1.0, 0.6), along);
-	float radius = lit_radius + cone_reach * in_cone;
-	float dark = smoothstep(radius - edge_softness, radius, dist);
+	float in_cone = smoothstep(cone_cos, cone_cos + max((1.0 - cone_cos) * 0.6, 0.001), along);
+	float rear_end = max(lit_radius - edge_softness, 1.0);
+	float rear_start = min(lit_radius * rear_from, rear_end - 1.0);
+	float rear = rear_dim * (1.0 - in_cone) * smoothstep(rear_start, rear_end, dist);
+	dark = max(dark, rear);
 
 	float glow = 0.0;
 	for (int i = 0; i < glint_count; i++) {

@@ -71,13 +71,15 @@ extends Resource
 @export var darkness_edge_softness := 1.5
 @export var darkness_max_alpha := 1.0
 ## EP2 phase 3 — the headlamp and the dither (implementation knobs, not
-## Appendix A). The lit disc above stays the guaranteed minimum on every
-## side (falls, tells, the brace rule all read it); the headlamp only ADDS
-## reach in the facing direction: up to headlamp_reach_frac × the lit
-## radius at the cone's centre, fading out by headlamp_half_angle_deg.
-## headlamp_reach_frac 0 restores the exact pre-EP2 disc.
-@export var headlamp_reach_frac := 0.45
+## Appendix A). The lit disc above is exactly what can be seen, on every
+## side (tells, the brace rule): the headlamp never reaches past it. It
+## SHAPES the light inside the disc: outside a cone of
+## headlamp_half_angle_deg around the facing, the disc's outer part (from
+## headlamp_rear_from × the radius) takes a light headlamp_rear_dim tint so
+## the beam reads. headlamp_rear_dim 0 restores the plain disc.
 @export var headlamp_half_angle_deg := 34.0
+@export var headlamp_rear_dim := 0.25
+@export var headlamp_rear_from := 0.5
 ## How fast the cone swings to a new facing, per second (exponential).
 @export var headlamp_turn_rate := 9.0
 ## The soft edge is drawn as an ordered (4×4 Bayer) dither in world pixels

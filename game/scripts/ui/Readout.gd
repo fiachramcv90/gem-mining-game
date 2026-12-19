@@ -86,6 +86,11 @@ static func plate_fills(hull: float, cap: float, plates: int) -> PackedFloat32Ar
 	return out
 
 
+static func pip_width() -> float:
+	## The width the cargo pips get on the plate (right of the row labels).
+	return PLATE_W - PAD * 2.0 - LABEL_W
+
+
 static func pip_grid(slots: int, width: float) -> Dictionary:
 	## Fit `slots` cargo pips into `width`: the biggest pip size (PIP_MAX
 	## down to PIP_MIN) whose grid needs at most PIP_ROWS_MAX rows.
@@ -136,7 +141,7 @@ func _draw() -> void:
 	var eco := GameState.economy
 	var fuel_cap := float(Upgrades.fuel_capacity())
 	var slots := Upgrades.cargo_slots()
-	var pips := pip_grid(slots, PLATE_W - PAD * 2.0 - LABEL_W)
+	var pips := pip_grid(slots, pip_width())
 	var pip_h := float(pips["rows"]) * (float(pips["size"]) + PIP_GAP) - PIP_GAP
 	var plate_h := PAD + 16.0 + 14.0 + 12.0 + 12.0 + pip_h + PAD
 	var origin := PLATE_POS

@@ -20,10 +20,12 @@ Pixelorama. Full record:
 
 Checked here by tests and rendered screenshots, not yet on a phone:
 
-- **Headlamp reach** (`headlamp_reach_frac` 0.45): deep down, does the
-  beam show enough of what's ahead without making the dark toothless? Does
-  the cone swinging with your facing feel natural, or busy?
-  (`headlamp_turn_rate` 9.)
+- **Headlamp cone** (`headlamp_rear_dim` 0.25): it only shapes the light
+  inside the lit disc (behind you dims a little) and never shows more of the
+  dark. Does the swing with your facing feel natural, or busy?
+  (`headlamp_turn_rate` 9.) If you'd like the beam to really see further
+  ahead, that's a gameplay change to the darkness rule: say so and it gets
+  its own spec note.
 - **Dither edge** (`darkness_dither_steps` 4): does the stepped edge read as
   pixel art, or as noise when moving fast? 3 is chunkier; 0 is the old
   smooth edge.
