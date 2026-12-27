@@ -27,7 +27,13 @@ var _route := [
 	[15.1, "_to_bedrock"],
 	[16.7, "_bedrock"],
 	[17.4, "_bedrock_light"],
-	[17.6, "_finish"],
+	[17.5, "_to_lava"],
+	[18.9, "_lava"],
+	[19.0, "_to_prize"],
+	[20.4, "_prize"],
+	[20.5, "_to_home"],
+	[21.7, "_home"],
+	[21.9, "_finish"],
 ]
 var _next := 0
 var _t0 := -1
@@ -154,6 +160,63 @@ func _bedrock() -> void:
 
 func _bedrock_light() -> void:
 	_snap("bedrock_light3")
+
+
+func _to_lava() -> void:
+	# The nearest molten tile under open rock: stand beside it, lit wide.
+	for y in range(470, 690):
+		for x in range(-40, 40):
+			if _is_kind(x, y, Worldgen.Kind.LAVA) and not _is_kind(x, y - 1, Worldgen.Kind.LAVA):
+				_visit(Vector2i(x, y - 3))
+				_main.mine.blast(Vector2i(x, y - 3), 2, 1, 3)
+				return
+
+
+func _lava() -> void:
+	_snap("lava")
+
+
+func _to_prize() -> void:
+	var found: Variant = null
+	for y in range(100, 690, 40):
+		found = _main.mine.worldgen.find_scout_target(Vector2i(0, y), 48, Worldgen.PRIZE_TIER)
+		if found != null:
+			break
+	if found == null:
+		found = Vector2i(0, 200)
+	_visit(found + Vector2i(-3, 0))
+	_main.mine.blast(found + Vector2i(-3, 0), 1, 2, 2)
+	for track in ["drill", "fuel", "cargo", "hull"]:
+		Upgrades.levels[track] = 4
+	Upgrades.upgrades_changed.emit()
+	_hold("move_right")
+
+
+func _prize() -> void:
+	_snap("prize_maxed_robot")
+
+
+func _to_home() -> void:
+	_hold("")
+	_player.restore_at(Vector2(-20.0, -40.0))
+	_main.mine.warm_start()
+	GameState.hull = 12.0
+
+
+func _home() -> void:
+	_snap("home_low_hull")
+
+
+func _is_kind(x: int, y: int, kind: int) -> bool:
+	var gen: Worldgen = _main.mine.worldgen
+	return Worldgen.kind_of(gen._code_at(x, y, {}, {})) == kind
+
+
+func _visit(tile: Vector2i) -> void:
+	_hold("")
+	_player.restore_at(Vector2(tile) * 16.0 + Vector2(8.0, 8.0))
+	_main.mine.warm_start()
+	GameState.top_up()
 
 
 func _finish() -> void:

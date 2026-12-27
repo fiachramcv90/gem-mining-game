@@ -55,6 +55,9 @@ const _IMPORT_INPUT_JS := """
 
 ## Suppresses snapshot triggers while a load is mutating the very state the
 ## triggers listen to.
+## Where the save lives; only the test runner points it elsewhere.
+var save_path := SAVE_PATH
+
 var _loading := false
 var _deepest_since_save := 0
 
@@ -368,7 +371,7 @@ func save_now() -> void:
 	## and Godot schedules the async sync itself.
 	if _loading:
 		return
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		push_warning("save failed: FileAccess error %d" % FileAccess.get_open_error())
 		return
@@ -379,9 +382,9 @@ func save_now() -> void:
 func load_game() -> bool:
 	## Load-on-boot. false => no usable save (absent or corrupt); the caller
 	## starts a new game.
-	if not FileAccess.file_exists(SAVE_PATH):
+	if not FileAccess.file_exists(save_path):
 		return false
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var f := FileAccess.open(save_path, FileAccess.READ)
 	if f == null:
 		return false
 	var bytes := f.get_buffer(f.get_length())
@@ -406,7 +409,7 @@ func export_save() -> void:
 			serialize_blob(), EXPORT_FILENAME, "application/octet-stream"
 		)
 	else:
-		print("export: save written to ", ProjectSettings.globalize_path(SAVE_PATH))
+		print("export: save written to ", ProjectSettings.globalize_path(save_path))
 
 
 func request_import() -> void:
@@ -425,7 +428,7 @@ func import_bytes(bytes: PackedByteArray) -> void:
 	if env.is_empty():
 		import_failed.emit("not a valid save file")
 		return
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		import_failed.emit("could not write the save file")
 		return

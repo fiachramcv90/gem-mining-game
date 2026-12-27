@@ -37,6 +37,9 @@ var _beam_dir := Vector2(0.0, 1.0)
 
 
 func _ready() -> void:
+	# The world shows behind the title now, and the title pauses the tree: a
+	# run resumed at depth must still open in its own darkness (§6).
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/darkness.gdshader")
@@ -68,7 +71,10 @@ func _process(delta: float) -> void:
 	_beam_dir = turn_toward(_beam_dir, player.facing, world.headlamp_turn_rate, delta)
 	mat.set_shader_parameter("facing", ct.basis_xform(_beam_dir).normalized())
 	mat.set_shader_parameter("cone_cos", cos(deg_to_rad(world.headlamp_half_angle_deg)))
-	mat.set_shader_parameter("rear_dim", world.headlamp_rear_dim)
+	# The beam's dimming fades in over the first tiles down: no dither
+	# across the open sky, where there is no dark to carve.
+	var buried := clampf(player.global_position.y / tile_px / 12.0, 0.0, 1.0)
+	mat.set_shader_parameter("rear_dim", world.headlamp_rear_dim * buried)
 	mat.set_shader_parameter("rear_from", world.headlamp_rear_from)
 
 	# Prize glints within prize_glint_radius of the player, faded out near
@@ -108,6 +114,30 @@ func _process(delta: float) -> void:
 	mat.set_shader_parameter("lava_radius", glow_px * px_per_world)
 
 	_update_flares(mat, ct, px_per_world)
+	_share_lit_area(lava_points, glow_px)
+
+
+func _share_lit_area(lava_points: Array[Vector2], glow_px: float) -> void:
+	## Tell the terrain shaders which pixels this overlay fully covers, so
+	## they skip the work there. World px, a tile generous on every circle;
+	## purely a saving, the overlay alone decides what is seen (§6).
+	var tile_px := float(GameState.world.tile_px)
+	var at := player.global_position
+	var radius := GameState.lit_view_radius() * tile_px + tile_px
+	if GameState.world.darkness_max_alpha < 1.0:
+		radius = 1.0e6  # a see-through dark hides nothing
+	var reveals := PackedVector3Array()
+	for p in lava_points:
+		reveals.append(Vector3(p.x, p.y, glow_px + tile_px))
+	for f in _flares:
+		var pos: Vector2 = f["pos"]
+		reveals.append(Vector3(pos.x, pos.y, float(f["radius"]) + tile_px))
+	var count := reveals.size()
+	reveals.resize(MAX_LAVA_GLOWS + MAX_FLARES)
+	for mat in mine.terrain_materials:
+		mat.set_shader_parameter("lamp", Vector3(at.x, at.y, radius))
+		mat.set_shader_parameter("reveals", reveals)
+		mat.set_shader_parameter("reveal_count", count)
 
 
 static func turn_toward(current: Vector2, target: Vector2, rate: float, delta: float) -> Vector2:

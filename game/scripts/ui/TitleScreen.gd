@@ -38,36 +38,47 @@ func _ready() -> void:
 	_fit_to_viewport()
 	get_viewport().size_changed.connect(_fit_to_viewport)
 
-	var bg := ColorRect.new()
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.07, 0.06, 0.09)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
+	# No backdrop: the live world is the title picture — the outpost at dusk
+	# (Backwall turns it to day once play starts), or wherever a restored run
+	# left off. Text carries its own outline or plate over it.
+	var stack := VBoxContainer.new()
+	stack.anchor_right = 1.0
+	stack.offset_top = 76.0
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_theme_constant_override("separation", 2)
+	add_child(stack)
+	stack.add_child(_logo())
+	var tagline := Label.new()
+	tagline.text = "DIG DEEP · GET HOME"
+	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tagline.add_theme_font_size_override("font_size", 16)
+	tagline.add_theme_color_override("font_color", Palette.WARM_LIGHT)
+	tagline.add_theme_color_override("font_outline_color", Palette.DARK_TINT)
+	tagline.add_theme_constant_override("outline_size", 6)
+	stack.add_child(tagline)
 
-	# Centre the content with a full-rect CenterContainer (the same robust
-	# pattern HUD._center_wrap uses for every other panel) instead of hand
-	# anchoring, so it stays centred at any viewport size.
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
-
+	# The prompt sits low, over the ground, on the same plate as the HUD.
+	var low := CenterContainer.new()
+	low.anchor_right = 1.0
+	low.anchor_top = 0.7
+	low.anchor_bottom = 0.7
+	low.offset_bottom = 90.0
+	low.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(low)
+	var plate := PanelContainer.new()
+	plate.add_theme_stylebox_override("panel", UITheme.text_plate(Palette.UI_GOLD, 3))
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	low.add_child(plate)
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 18)
 	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.add_child(vbox)
-
-	var title := Label.new()
-	title.text = "GEM MINER"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 34)
-	title.modulate = Color(1.0, 0.85, 0.4)
-	vbox.add_child(title)
+	plate.add_child(vbox)
 
 	var prompt := Label.new()
 	prompt.text = "tap to start"
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt.add_theme_font_size_override("font_size", 16)
+	prompt.custom_minimum_size = Vector2(210, 0)
+	prompt.add_theme_font_size_override("font_size", 24)
+	prompt.add_theme_color_override("font_color", Palette.UI_GOLD)
 	vbox.add_child(prompt)
 
 	# The 🔊 caption (spec §9) — plain text: the fallback font has no emoji
@@ -76,7 +87,6 @@ func _ready() -> void:
 	_caption.text = "flip your phone off silent for sound"
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_caption.add_theme_font_size_override("font_size", 12)
-	_caption.modulate = Color(1, 1, 1, 0.6)
 	_caption.visible = false
 	vbox.add_child(_caption)
 
@@ -84,11 +94,9 @@ func _ready() -> void:
 	# Explicit anchors AND offsets: correct whatever size the parent has at
 	# this moment (the session-5 layout lesson, applied to corners too).
 	_support = Button.new()
-	_support.flat = true
 	_support.text = "also on itch.io"
 	_support.custom_minimum_size = Vector2(150, 44)
 	_corner_layout(_support, true)
-	_support.modulate = Color(1, 1, 1, 0.65)
 	_support.pressed.connect(_on_support)
 	add_child(_support)
 
@@ -96,24 +104,38 @@ func _ready() -> void:
 	# outside the closed hub census; honours prefers-reduced-motion on auto
 	# and persists via the save's `settings` key (save_version 3).
 	_motion = Button.new()
-	_motion.flat = true
 	_motion.custom_minimum_size = Vector2(170, 44)
 	_corner_layout(_motion, false)
-	_motion.modulate = Color(1, 1, 1, 0.65)
 	_motion.pressed.connect(_on_motion_toggle)
 	add_child(_motion)
 	# The EP2 stick-mode toggle sits just above it, same quiet styling.
 	_stick = Button.new()
-	_stick.flat = true
 	_stick.custom_minimum_size = Vector2(170, 44)
 	_corner_layout(_stick, false, 1)
-	_stick.modulate = Color(1, 1, 1, 0.65)
 	_stick.pressed.connect(_on_stick_toggle)
 	add_child(_stick)
 	_refresh_motion_label()
 	Settings.settings_changed.connect(_refresh_motion_label)
 
 	get_tree().paused = true
+
+
+func _logo() -> Label:
+	var title := Label.new()
+	title.text = "GEM MINER"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var bold := FontVariation.new()
+	bold.base_font = ThemeDB.fallback_font
+	bold.variation_opentype = {"wght": 700}
+	title.add_theme_font_override("font", bold)
+	title.add_theme_font_size_override("font_size", 62)
+	title.add_theme_color_override("font_color", Palette.UI_GOLD)
+	title.add_theme_color_override("font_outline_color", Palette.DIGGER_DARK)
+	title.add_theme_constant_override("outline_size", 14)
+	title.add_theme_color_override("font_shadow_color", Palette.WARM_DARK)
+	title.add_theme_constant_override("shadow_offset_x", 0)
+	title.add_theme_constant_override("shadow_offset_y", 5)
+	return title
 
 
 func _corner_layout(button: Button, right: bool, row: int = 0) -> void:

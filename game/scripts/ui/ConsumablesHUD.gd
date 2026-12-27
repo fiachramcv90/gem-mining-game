@@ -175,7 +175,8 @@ func _show_refusal(reason: String) -> void:
 
 func _process(delta: float) -> void:
 	# Corner buttons: only with gear equipped, only in the mine (spec C3/C5).
-	var showing := GameState.depth > 0 and Loadout.has_equipped_gear()
+	# Hidden by HUD means another screen is up: the nudge waits too.
+	var showing := visible and GameState.depth > 0 and Loadout.has_equipped_gear()
 	_slots.visible = showing
 	_tick_refusal(delta)
 	_tick_gear_ghost(showing)

@@ -115,7 +115,6 @@ void fragment() {
 		heat = max(heat, rv * rv * flicker);
 	}
 	dark *= 1.0 - reveal;
-	float heat_a = heat * lava_heat_alpha;
 
 	// Flares cut the darkness open the same way the player's lit disc does —
 	// a soft-edged reveal that fades with the flare's remaining life.
@@ -137,8 +136,11 @@ void fragment() {
 		ivec2 cell = ivec2(floor((p - world_origin) / max(world_px, 0.001)));
 		float threshold = (BAYER[(cell.x & 3) + (cell.y & 3) * 4] + 0.5) / 16.0;
 		dark = q > threshold ? 1.0 : 0.0;
+		// Lava's warmth falls off in the same dithered steps.
+		heat = floor(heat * steps + threshold) / steps;
 	}
 	dark *= max_alpha;
+	float heat_a = heat * lava_heat_alpha;
 
 	// In the dark the tint shows with the glint's gold mixed in; in the lit
 	// area the glint lays a soft gold sparkle over the world. Lava's heat

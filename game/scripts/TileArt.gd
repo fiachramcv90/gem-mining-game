@@ -1,204 +1,341 @@
 class_name TileArt
 extends RefCounted
-## The §7 tile painter: real 16 px tiles on the Resurrect-64 master palette
-## (Palette.gd), generated procedurally in code — the sanctioned AI/Claude
-## lane (spec §7: palette/reference/procedural code-gen only; the hand
-## pipeline is Pixelorama). Every painter is deterministic (integer hash,
-## no randf), cheap, and swappable: art is first-draft, tuned by eye, and a
-## hand-drawn atlas can replace this file wholesale later.
-##
-## Shared vocabulary: each band tile is shaded from its 3-value ramp
-## (dark/mid/light) with blobby value noise + a 1 px top-light/bottom-dark
-## bevel so tiles read as chunks of earth, not slabs. The halo is the same
-## rock DARKER with a TIGHTER grain + darkest flecks — you see the rock
-## harden a beat before you feel it (the vein telegraph, spec §3/§7).
+## The §7 sprite painter for things set IN the rock (EP2 phase 2). The rock
+## itself is rock.gdshader's; this paints the small pieces the shader lays
+## over it, as pixel maps in code on the Resurrect-64 palette: one
+## silhouette per gem tier, the prize star, the gas pocket, the cracks of
+## unstable rock, and the little motifs (fossils, roots, stalactites).
+## Deterministic and cheap: painted once at boot.
+
+const PX := 16
+
+## One silhouette per tier — shape tells the tier before colour does, so a
+## stone at the edge of the light reads for colour-blind players too.
+## o outline, d deep, l light, g glint. Tiers 1..5, then the prize.
+const GEMS: Array = [
+	[  # T1 nugget
+		"...oooo...",
+		".oogllloo.",
+		".ogllllddo",
+		"olllllddddo",
+		"ollllddddo",
+		"olllddddo.",
+		".oddddddo.",
+		"..oooooo..",
+	],
+	[  # T2 prism
+		"....oo....",
+		"...ogdo...",
+		"..ollldo..",
+		".olllldddo",
+		".ollllddo.",
+		".ollllddo.",
+		".ollllddo.",
+		".ollllddo.",
+		".olllldddo",
+		"..olldddo.",
+		"...oldo...",
+		"....oo....",
+	],
+	[  # T3 brilliant
+		"..oooooooo..",
+		".oglllldddo.",
+		"ollllllddddo",
+		"oooooooooooo",
+		"olllllddddo.",
+		".olllldddo..",
+		"..olllddo...",
+		"...olddo....",
+		"....oo......",
+	],
+	[  # T4 cluster
+		".....oo.....",
+		"....ogdo....",
+		"....olldo...",
+		".oo.olldo...",
+		"oglooldo.oo.",
+		"ollooldoogdo",
+		"olldolldoldo",
+		"olldolldoldo",
+		"olddolddoddo",
+		".oooooooooo.",
+	],
+	[  # T5 heart
+		"..ooo..ooo..",
+		".oglloolldo.",
+		"olllllllllddo",
+		"ollllllldddo",
+		"olllllldddo.",
+		".olllldddo..",
+		"..ollddo....",
+		"...oddo.....",
+		"....oo......",
+	],
+	[  # The prize star
+		"......oo......",
+		".....oggo.....",
+		".....oglo.....",
+		"....ogglo.....",
+		"..ooogglooo...",
+		"oogggggglllloo",
+		"ogglllllllddoo",
+		"..ooollldoo...",
+		"....olldo.....",
+		".....oldo.....",
+		".....oddo.....",
+		"......oo......",
+	],
+]
+
+## Motifs as ramp indices (1 dark, 2 mid, 3 light), 0/space = nothing.
+## Order is the shaders' decal index.
+const DECALS: Array = [
+	[  # 0 roots, hanging
+		"  2   2    2    ",
+		"  2   22   2    ",
+		"  22   2   12   ",
+		"   2   2    2   ",
+		"   21  1    2   ",
+		"   2   2   12   ",
+		"   2   2   1    ",
+		"   1    2       ",
+		"        1       ",
+	],
+	[  # 1 stalactites
+		" 3222 32222  321",
+		" 3221 32221  321",
+		"  321  3221   2 ",
+		"  321  322    1 ",
+		"   2   321      ",
+		"   1    21      ",
+		"        2       ",
+		"        1       ",
+	],
+	[  # 2 pebbles in the soil
+		"",
+		"",
+		"",
+		"    1111        ",
+		"   133221       ",
+		"   132221       ",
+		"    1111   111  ",
+		"          13321 ",
+		"          12221 ",
+		"     111   111  ",
+		"    13321       ",
+		"    12221       ",
+		"     111        ",
+	],
+	[  # 3 mushrooms, standing
+		"",
+		"",
+		"",
+		"",
+		"",
+		"",
+		"",
+		"",
+		"    333         ",
+		"   33222    33  ",
+		"   22221   3322 ",
+		"     3     2221 ",
+		"     3      3   ",
+		"  3  2      3   ",
+		" 332 2      2   ",
+		"  2  2      2   ",
+	],
+	[  # 4 rubble, fallen
+		"",
+		"",
+		"",
+		"",
+		"",
+		"",
+		"",
+		"",
+		"",
+		"",
+		"",
+		"",
+		"      33        ",
+		"     3222    3  ",
+		"  3 322221  322 ",
+		" 32232221  32221",
+	],
+	[  # 5 ammonite
+		"",
+		"",
+		"    11111       ",
+		"  113333311     ",
+		"  133111331     ",
+		" 1331222131     ",
+		" 1312333131     ",
+		" 1312313131     ",
+		" 1312133131     ",
+		" 1331222331     ",
+		"  133111131     ",
+		"  113333311     ",
+		"    11111       ",
+	],
+	[  # 6 bones
+		"",
+		"",
+		"",
+		"  11            ",
+		" 1331           ",
+		" 13331      11  ",
+		"  133311111133  ",
+		"   13333333331  ",
+		"    1111111333  ",
+		"            11  ",
+		"   3 3 3 3      ",
+		"   3 3 3 3 3    ",
+		"   13131313     ",
+	],
+	[  # 7 a lost cog
+		"",
+		"",
+		"",
+		"     1 11 1     ",
+		"    13133131    ",
+		"    13333331    ",
+		"   1332112331   ",
+		"    131  131    ",
+		"    131  131    ",
+		"   1332112331   ",
+		"    12222221    ",
+		"    12122121    ",
+		"     1 11 1     ",
+	],
+]
+
+## Freed stones by tier and loose blocks by band, painted once and shared.
+static var _gem_textures := {}
+static var _rock_textures := {}
 
 
-static func _h(x: int, y: int, salt: int) -> int:
+static func hash2(x: int, y: int, salt: int) -> int:
 	## Small deterministic pixel hash (art only — worldgen has its own).
 	var h := (x * 374761393 + y * 668265263 + salt * 2246822519) & 0x7FFFFFFF
 	h = (h ^ (h >> 13)) * 1274126177 & 0x7FFFFFFF
 	return (h ^ (h >> 16)) & 0x7FFFFFFF
 
 
-static func _put(img: Image, col: int, px: int, x: int, y: int, c: Color) -> void:
-	if x >= 0 and x < px and y >= 0 and y < px:
-		img.set_pixel(col * px + x, y, c)
+static func stamp(img: Image, at: Vector2i, rows: Array, key: Dictionary) -> void:
+	## Paint a pixel map: each character looks up its colour in `key`;
+	## characters not in it are left alone.
+	for y in range(rows.size()):
+		var row: String = rows[y]
+		for x in range(row.length()):
+			var p := at + Vector2i(x, y)
+			if key.has(row[x]) and Rect2i(Vector2i.ZERO, img.get_size()).has_point(p):
+				img.set_pixelv(p, key[row[x]])
 
 
-static func paint_rock(img: Image, col: int, px: int, band: int, halo: bool) -> void:
-	var dark: Color = Palette.band_dark(band)
-	var mid: Color = Palette.band_mid(band)
-	var light: Color = Palette.band_light(band)
-	if halo:
-		# Darker, tighter-grained ring rock — the telegraph look.
-		dark = dark.darkened(0.30)
-		mid = mid.darkened(0.22)
-		light = light.darkened(0.30)
-	var cell := 3 if halo else 4  # tighter grain inside the halo
-	for y in range(px):
-		for x in range(px):
-			# Blobby value noise: a coarse cell tone + fine speckle on top.
-			var tone := _h(x / cell, y / cell, col * 7 + band) % 8
-			var c := mid
-			if tone <= 1:
-				c = dark
-			elif tone >= 6:
-				c = light
-			var speck := _h(x, y, col * 13 + 5) % 17
-			if speck == 0:
-				c = c.darkened(0.16)
-			elif speck == 1:
-				c = c.lightened(0.10)
-			# Bevel: top edge catches light, bottom edge falls into shadow.
-			if y == 0:
-				c = c.lightened(0.14)
-			elif y == px - 1:
-				c = c.darkened(0.20)
-			img.set_pixel(col * px + x, y, c)
-	if halo:
-		# Darkest flecks — dense, compressed grain, "harder than it should be".
-		for i in range(10):
-			var fx := _h(i, 3, col) % px
-			var fy := _h(7, i, col) % px
-			_put(img, col, px, fx, fy, dark.darkened(0.35))
+static func rows_size(rows: Array) -> Vector2i:
+	var w := 0
+	for row: String in rows:
+		w = maxi(w, row.length())
+	return Vector2i(w, rows.size())
 
 
-static func paint_wall(img: Image, col: int, px: int) -> void:
-	## Unbreakable bedrock: near-black with chisel marks — reads "no".
-	for y in range(px):
-		for x in range(px):
-			var c := Palette.WALL_DARK
-			var tone := _h(x / 4, y / 3, 99) % 9
-			if tone == 0:
-				c = Palette.WALL_CHISEL
-			if _h(x, y, 101) % 43 == 0:
-				c = Palette.WALL_FLECK
-			if y == px - 1:
-				c = c.darkened(0.25)
-			img.set_pixel(col * px + x, y, c)
+static func gem_key(tier: int) -> Dictionary:
+	return {
+		"o": Palette.GEM_BED,
+		"d": Palette.gem_deep(tier),
+		"l": Palette.gem_light(tier),
+		"g": Palette.PRIZE_GLINT,
+	}
 
 
-static func paint_gem(img: Image, col: int, px: int, tier: int) -> void:
-	## A crystal cluster set in dark bed-rock: one main rhombus + two
-	## satellite chips, facet highlight top-left. Saturated hues are the
-	## gems' alone (reserve saturation).
-	var deep := Palette.gem_deep(tier)
-	var light := Palette.gem_light(tier)
-	# Bed: dark neutral matrix with a faint tint of the gem's own hue.
-	for y in range(px):
-		for x in range(px):
-			var c := Palette.GEM_BED
-			if _h(x / 3, y / 3, col) % 7 == 0:
-				c = c.lerp(deep, 0.18)
-			if _h(x, y, col + 1) % 23 == 0:
-				c = c.lightened(0.08)
-			img.set_pixel(col * px + x, y, c)
-	var mid := px / 2
-	# Main crystal: diamond of radius 4 with a light upper-left facet.
-	for y in range(px):
-		for x in range(px):
-			var d := absi(x - mid) + absi(y - mid)
-			if d <= 4:
-				var c := deep
-				if x <= mid and y <= mid and d <= 3:
-					c = light
-				if d == 4:
-					c = deep.darkened(0.35)
-				img.set_pixel(col * px + x, y, c)
-	_put(img, col, px, mid - 1, mid - 1, Color.WHITE.lerp(light, 0.35))
-	# Satellite chips.
-	for chip in [Vector2i(3, px - 4), Vector2i(px - 4, 4)]:
-		_put(img, col, px, chip.x, chip.y, light)
-		_put(img, col, px, chip.x + 1, chip.y, deep)
-		_put(img, col, px, chip.x, chip.y + 1, deep.darkened(0.3))
+static func paint_gem(img: Image, col: int, tier: int) -> void:
+	var rows: Array = GEMS[tier - 1]
+	var at := Vector2i(col * PX, 0) + (Vector2i(PX, PX) - rows_size(rows)) / 2
+	# Crumbs of the same stone in the rock around it tie a vein together.
+	for i in range(5):
+		var p := Vector2i(hash2(i, tier, 3) % PX, hash2(tier, i, 7) % PX)
+		img.set_pixelv(Vector2i(col * PX, 0) + p, Palette.gem_deep(tier))
+	stamp(img, at, rows, gem_key(tier))
 
 
-static func paint_prize(img: Image, col: int, px: int) -> void:
-	## The prize nodule: a gold multi-facet star in the darkest matrix —
-	## the brightest pixels underground (spec §3; its shader glint pierces
-	## the dark, this tile is what you finally reach).
-	for y in range(px):
-		for x in range(px):
-			var c := Palette.GEM_BED.darkened(0.2)
-			if _h(x / 3, y / 3, 555) % 6 == 0:
-				c = c.lerp(Palette.PRIZE_DEEP, 0.15)
-			img.set_pixel(col * px + x, y, c)
-	var mid := px / 2
-	for y in range(px):
-		for x in range(px):
-			var d := absi(x - mid) + absi(y - mid)
-			if d <= 5:
-				var c := Palette.PRIZE_DEEP
-				if d <= 2:
-					c = Palette.PRIZE_GLINT
-				elif x <= mid and y <= mid:
-					c = Palette.PRIZE_LIGHT
-				if d == 5:
-					c = Palette.PRIZE_DEEP.darkened(0.35)
-				img.set_pixel(col * px + x, y, c)
-	# Cross-glint sparkle pixels at the compass points.
-	for p in [Vector2i(mid, 1), Vector2i(mid, px - 2), Vector2i(1, mid), Vector2i(px - 2, mid)]:
-		_put(img, col, px, p.x, p.y, Palette.PRIZE_GLINT)
+static func gem_texture(tier: int) -> ImageTexture:
+	## The freed stone, for GemPickup: the same silhouette the tile showed.
+	if _gem_textures.has(tier):
+		return _gem_textures[tier]
+	var rows: Array = GEMS[tier - 1]
+	var size := rows_size(rows)
+	var img := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+	stamp(img, Vector2i.ZERO, rows, gem_key(tier))
+	_gem_textures[tier] = ImageTexture.create_from_image(img)
+	return _gem_textures[tier]
 
 
-static func paint_gas(img: Image, col: int, px: int, band: int) -> void:
-	## The gas tell (spec §5/§7): band rock threaded with sickly green wisps
-	## seeping from a fissure — legible as "not plain rock" at a glance. The
-	## darkness overlay hides it beyond the lit radius (§6).
-	paint_rock(img, col, px, band, false)
-	for x in range(px):
-		# Two sinuous wisp lines drifting upward across the tile.
-		var y1 := int(round(px * 0.35 + sin(float(x) * 0.9 + float(band)) * 2.0))
-		var y2 := int(round(px * 0.7 + sin(float(x) * 0.7 + 2.1) * 1.6))
-		_put(img, col, px, x, y1, Palette.GAS_WISP)
-		if x % 2 == 0:
-			_put(img, col, px, x, y2, Palette.GAS_DEEP)
-			_put(img, col, px, x, y1 + 1, Palette.GAS_DEEP.darkened(0.2))
-	# The pocket fissure the wisps rise from.
-	var mid := px / 2
-	for i in range(3):
-		_put(img, col, px, mid - 1 + i, px - 3 + (i % 2), Palette.GAS_DEEP.darkened(0.4))
+static func paint_gas(img: Image, col: int) -> void:
+	## The gas tell (spec §5/§7): a cracked vent in the rock, seep glowing
+	## inside it. The rising wisps are the shader's; darkness hides both (§6).
+	const VENT := [
+		"    k      k    ",
+		"   kk     kk    ",
+		"  kskk   kkk k  ",
+		" kksgkkkkkskkk  ",
+		"kksggskkksggskk ",
+		" kksggggggggskkk",
+		"  kkssgggsskkk  ",
+		"   kkkkskkkk k  ",
+		"  k   kkk    k  ",
+	]
+	var key := {"k": Palette.GEM_BED, "s": Palette.GAS_SHADE, "g": Palette.GAS_DEEP}
+	stamp(img, Vector2i(col * PX, PX - VENT.size()), VENT, key)
 
 
-static func paint_unstable(img: Image, col: int, px: int, band: int) -> void:
-	## The cave-in tell (spec §5/§7): band rock split by a dark jagged crack
-	## with pale chips dusted along it — "do not undermine".
-	paint_rock(img, col, px, band, false)
-	var crack: Color = Palette.band_dark(band).darkened(0.45)
-	var chip: Color = Palette.band_light(band).lightened(0.22)
-	var x := px / 2 - 1
-	for y in range(px):
-		# Main crack wanders down the tile.
-		x = clampi(x + (_h(3, y, col) % 3 - 1), 1, px - 2)
-		_put(img, col, px, x, y, crack)
-		if y % 3 == 1:
-			_put(img, col, px, x + 1, y, crack.lightened(0.12))
-		if _h(x, y, col + 9) % 4 == 0:
-			_put(img, col, px, x - 1, y, chip)
-	# A side branch: the fracture is spreading.
-	var by := px / 3
-	for bx in range(2, px / 2):
-		if _h(bx, 1, col) % 3 != 0:
-			_put(img, col, px, bx, by + (bx % 2), crack)
+static func paint_unstable(img: Image, col: int, band: int) -> void:
+	## The cave-in tell (spec §5/§7): rock split clean through by a jagged
+	## crack with a pale broken lip — "do not undermine".
+	var x := PX / 2 - 1
+	var ox := col * PX
+	for y in range(PX):
+		x = clampi(x + (hash2(3, y, col) % 3 - 1) * (1 + y % 2), 3, PX - 5)
+		for i in range(3 if y % 4 != 0 else 2):
+			img.set_pixel(ox + x + i, y, Palette.GEM_BED)
+		img.set_pixel(ox + x - 1, y, Palette.band_rim(band))
+		if y == 5 or y == 11:
+			var side := 1 if y == 5 else -1
+			for i in range(1, 6):
+				var bx := clampi(x + 1 + side * (i + 1), 0, PX - 1)
+				img.set_pixel(ox + bx, y + i / 2, Palette.GEM_BED)
+				if i % 2 == 0:
+					img.set_pixel(ox + bx, y + i / 2 - 1, Palette.band_rim(band))
 
 
-static func paint_lava(img: Image, col: int, px: int) -> void:
-	## Lava (spec §5/§7): molten saturated orange with hot bright blooms —
-	## self-lit through darkness via the shader glow, not this texture.
-	for y in range(px):
-		for x in range(px):
-			var tone := _h(x / 3, y / 3, 777) % 8
-			var c := Palette.LAVA_MID
-			if tone <= 2:
-				c = Palette.LAVA_DEEP
-			elif tone >= 7:
-				c = Palette.LAVA_HOT
-			if _h(x, y, 778) % 19 == 0:
-				c = Palette.LAVA_HOT
-			# The exposed top surface glows hottest.
-			if y == 0:
-				c = Palette.LAVA_HOT
-			elif y == 1 and tone % 2 == 0:
-				c = c.lerp(Palette.LAVA_HOT, 0.5)
-			img.set_pixel(col * px + x, y, c)
+static func decal_texture() -> ImageTexture:
+	var img := Image.create(DECALS.size() * PX, PX, false, Image.FORMAT_R8)
+	for i in range(DECALS.size()):
+		for y in range(DECALS[i].size()):
+			var row: String = DECALS[i][y]
+			for x in range(mini(row.length(), PX)):
+				img.set_pixel(i * PX + x, y, Color8(row[x].to_int(), 0, 0))
+	return ImageTexture.create_from_image(img)
+
+
+static func falling_rock_texture(band: int) -> ImageTexture:
+	## One loose block for CaveInRock: chipped corners, the band's own ramp,
+	## the same crack the tile showed.
+	if _rock_textures.has(band):
+		return _rock_textures[band]
+	var img := Image.create(PX, PX, false, Image.FORMAT_RGBA8)
+	for y in range(PX):
+		for x in range(PX):
+			var edge := mini(mini(x, PX - 1 - x), mini(y, PX - 1 - y))
+			var corner := mini(x, PX - 1 - x) + mini(y, PX - 1 - y)
+			if corner < 3 or (edge == 0 and hash2(x, y, 5) % 4 == 0):
+				continue
+			var tone := hash2(x / 3, y / 3, band) % 6
+			var c := Palette.band_mid(band)
+			if tone <= 1 or y >= PX - 3:
+				c = Palette.band_dark(band)
+			elif tone == 5 or y <= 1:
+				c = Palette.band_light(band)
+			img.set_pixel(x, y, Palette.band_deep(band) if edge == 0 else c)
+	paint_unstable(img, 0, band)
+	_rock_textures[band] = ImageTexture.create_from_image(img)
+	return _rock_textures[band]

@@ -41,6 +41,21 @@ shards to find; journal pages that fill the Miner's Log; one set-piece room
 per band; the Heart at 700 m, then New Game+. It lands in EP2 phase 5, after
 the world art and light, and gets its own spec pass before any code.
 
+## 4. World art: rolled out in one pass (2026-12-27)
+
+**Was:** a Topsoil + Clay look-dev slice for approval first, gated on the
+iPhone memory reading.
+
+**Now:** the owner said to start on the world art and to go further where it
+could be improved, so all five bands, the surface, the robot and the title
+landed together, on a PR that is the approval step. The memory gate fell
+away because the design changed: no extra tile layers (see
+`TerrainMap.gd`).
+
+**Also reopened:** spec §7's "one reused CanvasItem shader". There are now
+three (darkness, backwall, rock), each a single pass. The frame rate on a
+real iPhone is the check on that.
+
 ## Not changed
 
 The §9 hub census (four actions + Miner's Log + ♥ + 💾), the economy, the

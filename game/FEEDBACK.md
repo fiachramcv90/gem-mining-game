@@ -7,6 +7,37 @@ log the spec's §17 playtesting plan feeds — NOT a decision document: where
 an item touches a closed decision, the decision stays closed and the entry
 says so.
 
+## 2026-12-27 — session-10 build (EP2 phase 2: the world)
+
+### Judge by thumb — world art, all first drafts
+
+Checked by tests and rendered screenshots (`tools/capture/`), **not yet on a
+phone**:
+
+- **Frame rate first.** The rock and backwall are now per-pixel shaders over
+  the whole screen. Turn on the debug overlay (5 taps, top-left of the
+  title) and watch FPS while falling fast, and in Bedrock near lava. If it
+  drops, say on which iPhone: the motes, decor and lava flow can go first.
+  On a computer with no graphics card a frame costs about 1.7× what it did
+  before this build; that says little about a phone, so please check.
+- **Dug or solid?** Is every tunnel obvious at a glance, in every band,
+  Bedrock most of all?
+- **Vein halo**: does the darker ring still read as "something in here"?
+- **Band blending**: colours interlock over about 3 tiles either side of a
+  band edge, but hardness still switches on the exact row. Does it ever
+  feel wrong under the drill?
+- **Gem shapes**: can you tell the tiers apart at the edge of the light?
+- **Gas and cracks**: loud enough to dodge?
+- **Decor**: do bones, cogs or mushrooms ever get mistaken for loot?
+- **Robot**: do you notice your upgrades on it?
+
+### The memory gate
+
+Phase 2 was meant to wait for the iPhone memory reading because it planned
+two extra tile layers. It adds none: about 0.2 MB of textures in total,
+constant with depth, so the gate no longer blocks it. **The reading is still
+wanted** (runbook in the next entry), on this build.
+
 ## 2026-12-19 — session-9 build (EP2 phases 3 + 4: light & HUD)
 
 ### Owner decisions recorded
