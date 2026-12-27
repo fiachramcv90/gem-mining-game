@@ -313,6 +313,16 @@ func _depth_rail() -> void:
 				true
 			)
 
+	# The Deep Crew's pages: a scrap of paper at its depth, on the half of the
+	# rail that is its side of the digger.
+	for mark in Story.rail_marks():
+		var y := roundf(col.position.y + col.size.y * rail_frac(mark.y, bottom))
+		var x := frame.position.x + 1.0 if mark.x < 0 else frame.end.x - 10.0
+		draw_rect(Rect2(x, y - 4.0, 9.0, 9.0), Palette.DARK_TINT, true)
+		draw_rect(Rect2(x + 1.0, y - 3.0, 7.0, 7.0), Palette.PAPER, true)
+		draw_rect(Rect2(x + 2.0, y - 1.0, 5.0, 1.0), Palette.UI_TEXT_DIM, true)
+		draw_rect(Rect2(x + 2.0, y + 1.0, 4.0, 1.0), Palette.UI_TEXT_DIM, true)
+
 	var depth := maxi(GameState.depth, 0)
 	var my := col.position.y + col.size.y * rail_frac(depth, bottom)
 	var tip := Vector2(frame.position.x - 3.0, my)

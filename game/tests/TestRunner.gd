@@ -263,7 +263,7 @@ func test_migrate_v1_to_current() -> void:
 	_check_eq(int(out.get("save_version", 0)), SaveManager.SAVE_VERSION, "reaches current")
 	_check_eq(out.get("world_seed"), 1234, "seed untouched")
 	_check_eq(out.get("wallet"), 50, "wallet untouched")
-	for k in ["stats", "milestones", "nudges", "settings", "consumables"]:
+	for k in ["stats", "milestones", "nudges", "settings", "consumables", "story"]:
 		_check(out.get(k) is Dictionary, "%s added" % k)
 	_check(out.has("run"), "run key present")
 	_check_eq(out.get("best_haul"), 0, "best_haul starts at 0")
@@ -626,6 +626,8 @@ func test_painted_sprites_stay_on_the_palette() -> void:
 		RobotArt.bit_image(4, 0),
 		OutpostArt.bake().get_image(),
 		TileArt.falling_rock_texture(3).get_image(),
+		StoryArt.wren().get_image(),
+		StoryArt.page().get_image(),
 	]
 	var stray := {}
 	for i in range(images.size()):
@@ -655,3 +657,235 @@ func test_upgrades_show_on_the_robot() -> void:
 	for level in range(5):
 		bits[RobotArt.bit_image(level, 0).get_data()] = true
 	_check_eq(bits.size(), 5, "a different bit for every drill level")
+
+
+# --- The Deep Crew (EP2 phase 5) --------------------------------------------------
+
+
+func test_one_tile_matches_its_whole_chunk() -> void:
+	# StoryPlaces picks sites tile by tile; chunk_cells is what gets built.
+	var gen := Worldgen.new(GameState.world, GameState.hazards, 1234)
+	var cs := GameState.world.chunk_size
+	var wrong := 0
+	for chunk: Vector2i in [Vector2i(0, 0), Vector2i(-1, 5), Vector2i(0, 18)]:
+		var cells := gen.chunk_cells(chunk)
+		for y in range(cs):
+			for x in range(cs):
+				var tile := chunk * cs + Vector2i(x, y)
+				wrong += int(gen.tile_code(tile) != cells.get(tile, 0))
+	_check_eq(wrong, 0, "tiles that differ")
+
+
+func test_pages_lie_where_they_can_be_found() -> void:
+	var edges := GameState.world.band_edges
+	var bad := 0
+	for world_seed in range(1, 121):
+		var gen := Worldgen.new(GameState.world, GameState.hazards, world_seed * 7919)
+		var tiles := StoryPlaces.page_tiles(gen)
+		var used := {}
+		for p in StoryText.PAGES:
+			var tile: Vector2i = tiles[p["id"]]
+			used[tile] = true
+			var reach: Array = StoryPlaces.REACH[p["band"]]
+			var fine: bool = (
+				_is_safe_rock(gen, tile)
+				and tile.y >= edges[p["band"]] + StoryPlaces.MARGIN
+				and tile.y <= edges[p["band"] + 1] - StoryPlaces.MARGIN
+				and absi(tile.x) >= reach[0]
+				and absi(tile.x) <= reach[1]
+			)
+			bad += int(not fine)
+		bad += int(used.size() != StoryText.PAGES.size())
+	_check_eq(bad, 0, "badly placed pages over 120 mines")
+	var again := Worldgen.new(GameState.world, GameState.hazards, 1234)
+	_check_eq(
+		StoryPlaces.page_tiles(again), StoryPlaces.page_tiles(again), "the same mine every time"
+	)
+
+
+func _is_safe_rock(gen: Worldgen, tile: Vector2i) -> bool:
+	# Spelled out here, not asked of StoryPlaces: this is what it must do.
+	if gen.tile_code(tile) != Worldgen.make_code(Worldgen.Kind.ROCK, gen.band_index(tile.y)):
+		return false
+	var hazards := [Worldgen.Kind.GAS, Worldgen.Kind.UNSTABLE, Worldgen.Kind.LAVA]
+	for i in range(9):
+		var next := tile + Vector2i(i % 3 - 1, i / 3 - 1)
+		if Worldgen.kind_of(gen.tile_code(next)) in hazards:
+			return false
+	return true
+
+
+func test_story_text_fits_and_is_complete() -> void:
+	for i in range(StoryText.PAGES.size()):
+		var p := StoryText.PAGES[i]
+		_check_eq(p["id"], i + 1, "pages are in order")
+		_check(p["text"].split(" ").size() <= 45, "page %d fits a phone screen" % p["id"])
+		_check(StoryText.LINES.has("page_%d" % p["id"]), "Wren answers page %d" % p["id"])
+	for band in range(1, 5):
+		_check(StoryText.LINES.has("band_%d" % band), "Wren has a line for band %d" % band)
+	for id: String in StoryText.LINES:
+		_check(StoryText.LINES[id].length() <= 56, "%s fits the banner" % id)
+		_check(RadioBanner.hold_secs(StoryText.LINES[id]) <= 4.5, "%s does not outstay" % id)
+
+
+func test_story_saves_and_loads_defensively() -> void:
+	Story.load_state({})
+	Story.find_page(3)
+	Story.find_page(3)
+	Story.next_line()
+	Story.read[3] = true
+	var state: Dictionary = bytes_to_var(var_to_bytes(Story.build_state()))
+	Story.load_state({})
+	_check_eq(Story.found_count(), 0, "an empty story has no pages")
+	Story.load_state(state)
+	_check(Story.found.has(3) and Story.read.has(3), "pages found and read come back")
+	_check(Story.heard.has("page_3"), "and what Wren has said")
+	_check(not Story.has_line(), "so she does not say it again")
+	Story.load_state({"pages": [4, "x", null], "read": 9, "heard": {"hello": true}})
+	_check_eq(Story.found.keys(), [4], "junk is dropped")
+	_check(Story.read.is_empty() and Story.heard.is_empty(), "mistyped fields start empty")
+	_check_eq(Story.next_line(), StoryText.LINES["page_4"], "an unanswered page is answered")
+	# The lot, through the real file.
+	SaveManager.save_now()
+	Story.load_state({})
+	_check(SaveManager.load_game(), "the save loads")
+	_check(Story.found.has(4), "pages are in the save file")
+
+
+func test_a_page_is_taken_once_its_rock_is_open() -> void:
+	var main := _boot_deep_save()
+	get_tree().paused = false
+	var mine := main.get_node("Mine") as Mine
+	var player := main.get_node("Player") as Player
+	_check_eq(Story.page_tiles.size(), StoryText.PAGES.size(), "the mine has its pages")
+	var tile: Vector2i = Story.page_tiles[10]
+	var chunk := GameState.chunk_of(tile)
+	if mine._chunk_codes.has(chunk):
+		mine._free_chunk(chunk)
+	mine._generate_chunk(chunk)
+	var page := _page_in(mine, 10)
+	_check(page != null, "the page is there with its chunk")
+	if page == null:
+		return
+	var cargo := GameState.cargo.size()
+	player.global_position = mine.world_center(tile)
+	page._physics_process(0.016)
+	_check(not Story.found.has(10), "not through solid rock")
+	mine._blast_tile(tile)
+	player.global_position = mine.world_center(tile) + Vector2(40.0, 0.0)
+	page._physics_process(0.016)
+	_check(not Story.found.has(10), "not from across the tunnel")
+	player.global_position = mine.world_center(tile)
+	page._physics_process(0.016)
+	_check(Story.found.has(10), "touching it takes it, even after dynamite")
+	_check_eq(GameState.cargo.size(), cargo, "it takes no cargo slot")
+	GameState.lose_run("test")
+	_check(Story.found.has(10), "a lost run keeps it")
+	page.free()
+	mine._free_chunk(chunk)
+	mine._generate_chunk(chunk)
+	_check(_page_in(mine, 10) == null, "a found page never comes back")
+	# An old tunnel already runs through the next page's tile.
+	var other: Vector2i = Story.page_tiles[11]
+	GameState.mark_dug(other)
+	mine._generate_chunk(GameState.chunk_of(other))
+	page = _page_in(mine, 11)
+	player.global_position = mine.world_center(other)
+	page._physics_process(0.016)
+	_check(Story.found.has(11), "a page in an old tunnel is lying there to take")
+
+
+func _page_in(mine: Mine, id: int) -> PagePickup:
+	for child in mine.pickups_root.get_children():
+		if child is PagePickup and child.id == id and not child.is_queued_for_deletion():
+			return child
+	return null
+
+
+func test_wren_speaks_once_and_only_when_it_is_true() -> void:
+	Story.load_state({})
+	GameState.depth_changed.emit(3)
+	GameState.depth_changed.emit(4)
+	_check_eq(Story.next_line(), StoryText.LINES["descent"], "a line per event")
+	_check_eq(Story.next_line(), "", "and only one")
+	# A save restored deep skips what you did not just pass through.
+	Story.load_state({"heard": ["descent", "scanner"]})
+	GameState.depth_changed.emit(300)
+	_check_eq(Story.next_line(), StoryText.LINES["band_3"], "the band you are in")
+	_check(not Story.has_line(), "not the ones above it")
+	# Level with a page: which side, once a run, and never stale.
+	Story.page_tiles = {5: Vector2i(-9, 80)}
+	Story.track(Vector2i(0, 60))
+	_check(not Story.has_line(), "nothing from twenty tiles off")
+	Story.track(Vector2i(0, 79))
+	Story.track(Vector2i(0, 80))
+	_check_eq(Story.next_line(), StoryText.NEAR % "left", "it is to the left")
+	_check(not Story.has_line(), "said once")
+	Story.track(Vector2i(0, 0))
+	Story.track(Vector2i(-20, 80))
+	_check_eq(Story.next_line(), StoryText.NEAR % "right", "next run, from the other side")
+	Story.track(Vector2i(0, 0))
+	Story.track(Vector2i(0, 80))
+	Story._queue[0]["until"] = Time.get_ticks_msec() - 1
+	_check(not Story.has_line(), "too late to be true: dropped")
+
+
+func test_rail_marks_unfound_pages() -> void:
+	Story.load_state({})
+	Story.page_tiles = {1: Vector2i(-6, 12), 2: Vector2i(7, 20), 4: Vector2i(9, 60)}
+	Story._digger = Vector2i(0, 5)
+	MinersLog.stats["deepest_depth"] = 5
+	_check(Story.rail_marks().is_empty(), "no marks before Wren explains them")
+	Story.heard["scanner"] = true
+	var topsoil: Array[Vector2i] = [Vector2i(-1, 12), Vector2i(1, 20)]
+	_check_eq(Story.rail_marks(), topsoil, "side and depth, in the bands reached")
+	MinersLog.stats["deepest_depth"] = 40
+	_check_eq(Story.rail_marks().size(), 3, "a new band brings its marks")
+	Story.found[1] = true
+	_check_eq(Story.rail_marks().size(), 2, "a found page loses its mark")
+
+
+func test_the_radio_waits_for_calm() -> void:
+	var main := _boot_deep_save()
+	var hud := main.get_node("HUD") as HUD
+	hud._process(0.0)
+	_check(not Story.heard.has("hello"), "nothing over the title")
+	hud._title._start()
+	GameState.set_depth(10)
+	GameState.top_up()
+	hud._last_hit_msec = -HUD.RADIO_QUIET_MSEC
+	_check(hud._radio_clear(), "a calm run")
+	GameState.apply_hazard_damage(1.0, GameState.HAZARD_FALL)
+	_check(not hud._radio_clear(), "not right after a hit")
+	hud._last_hit_msec = -HUD.RADIO_QUIET_MSEC
+	GameState.hull = float(Upgrades.hull_capacity()) * 0.2
+	_check(not hud._radio_clear(), "not on a failing hull")
+	GameState.top_up()
+	GameState.set_depth(600)
+	GameState.fuel = 200.0
+	_check(not hud._radio_clear(), "not over the fuel warning")
+	hud.open_hub()
+	_check(hud._radio_clear(), "but always at the garage")
+	hud._banner_queue.clear()  # milestones from the trip here go first
+	hud._banner_playing = false
+	hud._process(0.0)
+	_check(Story.heard.has("hello"), "then the waiting line plays")
+	_check(hud._banner_playing, "one at a time")
+
+
+func test_the_log_opens_on_a_new_page() -> void:
+	var main := _boot_deep_save()
+	var hud := main.get_node("HUD") as HUD
+	hud.open_hub()
+	_check_eq(hud._log_button.text, "MINER'S LOG", "nothing new")
+	hud._open_log()
+	_check(hud._log_screen._stats_panel.visible, "the log opens on the stats")
+	hud._close_log()
+	Story.find_page(7)
+	hud.open_hub()
+	_check(hud._log_button.text.contains("1 NEW"), "the button says there is one")
+	hud._open_log()
+	_check(hud._log_screen._pages_panel.visible, "straight to the pages")
+	_check_eq(Story.unread_count(), 0, "and it counts as read")
+	hud._process(0.0)
+	_check(hud._radio.position.y > HUD.BANNER_TOP, "Wren moves off the log's tabs")

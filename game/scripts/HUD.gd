@@ -15,9 +15,13 @@ extends CanvasLayer
 ## "first run" is derived from an empty dug delta, never a save flag.
 enum GhostState { ARMED, SHOWING, DONE }
 
+const BANNER_TOP := 136.0
 const BANNER_FADE_IN := 0.25
 const BANNER_HOLD := 2.2
 const BANNER_FADE_OUT := 0.5
+## Wren keeps quiet this long after a hit, and below this much hull.
+const RADIO_QUIET_MSEC := 2500
+const RADIO_MIN_HULL := 0.3
 
 var _readout: Readout
 var _hub_panel: Control
@@ -40,6 +44,11 @@ var _title: TitleScreen
 var _banner: Label
 var _banner_queue: Array[String] = []
 var _banner_playing := false
+## Wren's lines (EP2 phase 5) take turns on the same spot. Milestones go
+## first; a waiting line holds until nothing is trying to kill you.
+var _radio: RadioBanner
+var _last_hit_msec := -RADIO_QUIET_MSEC
+var _log_button: Button
 
 var _ghost_line: Label
 var _ghost_state := GhostState.ARMED
@@ -94,6 +103,9 @@ func _ready() -> void:
 
 	_banner = _build_banner()
 	add_child(_banner)
+	_radio = RadioBanner.new()
+	_radio.position = Vector2(Readout.PLATE_POS.x, BANNER_TOP)
+	add_child(_radio)
 
 	_ghost_line = _build_ghost_line()
 	add_child(_ghost_line)
@@ -112,6 +124,10 @@ func _ready() -> void:
 	GameState.cargo_sold.connect(_on_cargo_sold)
 	GameState.tile_dug.connect(_on_first_dig)
 	MinersLog.milestone_earned.connect(_on_milestone_earned)
+	Story.page_found.connect(_on_page_found)
+	GameState.hazard_survived.connect(
+		func(_kind: String, _amount: float) -> void: _last_hit_msec = Time.get_ticks_msec()
+	)
 	# The EP1 post-run compare (spec L5-C): a non-blocking banner on a new
 	# best haul, at the surface where banking happens — never a mid-run modal.
 	Leaderboard.best_haul_improved.connect(_on_best_haul_improved)
@@ -120,11 +136,15 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_tick_ghost_line(delta)
 	_tick_fuel_warning()
+	_play_next_banner()  # a radio line may have been waiting for calm
 	# The cluster, rail and gear slots are in-run instruments: hidden while
 	# the title, hub, shop, log or run-lost screen owns the player (the
 	# title has no backdrop to cover them).
 	_readout.visible = is_idle()
 	_consumables_hud.visible = is_idle()
+	# Mid-line when a tall panel opens: finish it below, not over its tabs.
+	var top := is_idle() or _hub_panel.visible
+	_radio.position.y = BANNER_TOP if top else get_viewport().get_visible_rect().size.y - 80.0
 
 
 func set_tool_runner(runner: ToolRunner) -> void:
@@ -206,7 +226,8 @@ func _build_hub_panel() -> Control:
 	vbox.add_child(_hub_action("REFUEL + REPAIR (free)", _on_refuel))
 	vbox.add_child(_hub_action("UPGRADES", _open_shop))
 	# The one new button 0012 is allowed (spec §8) — the census is complete.
-	vbox.add_child(_hub_action("MINER'S LOG", _open_log))
+	_log_button = _hub_action("MINER'S LOG", _open_log)
+	vbox.add_child(_log_button)
 	vbox.add_child(_hub_action("DESCEND", _close_hub))
 	return _center_wrap(panel)
 
@@ -247,7 +268,7 @@ func _close_shop() -> void:
 
 func _open_log() -> void:
 	_hub_panel.visible = false
-	_log_screen.refresh()
+	_log_screen.open()
 	_log_panel.visible = true
 
 
@@ -304,6 +325,8 @@ func _refresh_hub_labels() -> void:
 	_hub_cargo.text = "cargo  %d gems worth $%d" % [GameState.cargo.size(), value]
 	_sell_button.text = "SELL CARGO — $%d" % value
 	_sell_button.disabled = GameState.cargo.is_empty()
+	var unread := Story.unread_count()
+	_log_button.text = "MINER'S LOG" + (" · %d NEW" % unread if unread > 0 else "")
 
 
 # --- the single run-lost outcome (spec §1) ------------------------------------
@@ -364,7 +387,7 @@ func _build_banner() -> Label:
 	banner.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	banner.offset_left = Readout.PLATE_POS.x
 	banner.offset_right = Readout.PLATE_POS.x + Readout.PLATE_W
-	banner.offset_top = 136.0
+	banner.offset_top = BANNER_TOP
 	banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.add_theme_font_size_override("font_size", 16)
@@ -383,15 +406,42 @@ func _on_milestone_earned(_id: String, line: String) -> void:
 
 
 func _play_next_banner() -> void:
-	if _banner_playing or _banner_queue.is_empty():
+	if _banner_playing:
 		return
+	if not _banner_queue.is_empty():
+		_banner.text = _banner_queue.pop_front()
+		_play_banner(_banner, BANNER_HOLD)
+	elif _radio_clear() and Story.has_line():
+		var line := Story.next_line()
+		_radio.show_line(line)
+		_play_banner(_radio, RadioBanner.hold_secs(line))
+		Sfx.play("radio")
+
+
+func _play_banner(plate: Control, hold: float) -> void:
 	_banner_playing = true
-	_banner.text = _banner_queue.pop_front()
 	var t := create_tween()
-	t.tween_property(_banner, "modulate:a", 1.0, BANNER_FADE_IN)
-	t.tween_interval(BANNER_HOLD)
-	t.tween_property(_banner, "modulate:a", 0.0, BANNER_FADE_OUT)
+	t.tween_property(plate, "modulate:a", 1.0, BANNER_FADE_IN)
+	t.tween_interval(hold)
+	t.tween_property(plate, "modulate:a", 0.0, BANNER_FADE_OUT)
 	t.tween_callback(_on_banner_done)
+
+
+func _radio_clear() -> bool:
+	## Nothing is trying to kill you: Wren may talk. At the garage, always.
+	if _hub_panel.visible:
+		return true
+	return (
+		is_idle()
+		and not _roundtrip_pulse_active()
+		and GameState.hull >= RADIO_MIN_HULL * float(Upgrades.hull_capacity())
+		and Time.get_ticks_msec() - _last_hit_msec >= RADIO_QUIET_MSEC
+	)
+
+
+func _on_page_found(id: int) -> void:
+	_banner_queue.append("PAGE FOUND. It's in %s's writing." % StoryText.page(id)["by"])
+	_play_next_banner()
 
 
 func _on_banner_done() -> void:

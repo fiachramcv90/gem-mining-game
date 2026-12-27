@@ -134,6 +134,20 @@ func chunk_cells(cc: Vector2i) -> Dictionary:
 	return out
 
 
+func tile_code(tile: Vector2i) -> int:
+	## One tile as chunk_cells would generate it, without the whole chunk.
+	var vc := config.vein_cell_size
+	var gems := {}
+	var halos := {}
+	for vy in range(fdiv(tile.y - 2, vc), fdiv(tile.y + 2, vc) + 1):
+		for vx in range(fdiv(tile.x - 2, vc), fdiv(tile.x + 2, vc) + 1):
+			var vein := _vein_for_cell(vx, vy)
+			if not vein.is_empty():
+				gems.merge(vein["gems"])
+				halos.merge(vein["halo"])
+	return _code_at(tile.x, tile.y, gems, halos)
+
+
 func _code_at(x: int, y: int, gems: Dictionary, halos: Dictionary) -> int:
 	var half := config.shaft_width / 2
 	if x < -half or x >= half or y >= config.designed_bottom_depth:

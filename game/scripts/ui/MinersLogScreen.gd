@@ -2,15 +2,15 @@ class_name MinersLogScreen
 extends PanelContainer
 ## The Miner's Log (spec §8) + the EP1 leaderboard folded in (spec L5): one
 ## screen, two switchers. Scope tabs — STATS (the shipped 8 stats + 14
-## milestones) / GLOBAL / GROUPS — plus a metric toggle (Best haul / Total
-## banked). The player's own row is always pinned + highlighted. Identity is
-## lazy: a default nickname, editable here any time, never a gate. Offline is
-## a normal state — the boards show local values and reassure (spec L5-F);
-## groups are add-only, join-by-Crockford-code (spec L5-D).
+## milestones) / PAGES (the Deep Crew, EP2) / GLOBAL / GROUPS — plus a metric
+## toggle (Best haul / Total banked). The player's own row is always pinned +
+## highlighted. Identity is lazy: a default nickname, editable here any time,
+## never a gate. Offline is a normal state — the boards show local values and
+## reassure (spec L5-F); groups are add-only, join-by-Crockford-code (L5-D).
 
 signal closed
 
-enum Scope { STATS, GLOBAL, GROUPS }
+enum Scope { STATS, PAGES, GLOBAL, GROUPS }
 
 const FAMILY_ORDER: Array[String] = ["DEPTH", "WEALTH", "SURVIVAL"]
 
@@ -26,6 +26,7 @@ var _metric_row: HBoxContainer
 var _best_btn: Button
 var _total_btn: Button
 var _stats_panel: Control
+var _pages_panel: PagesPanel
 var _global_panel: Control
 var _groups_panel: Control
 var _board_intro: Label
@@ -64,6 +65,8 @@ func _ready() -> void:
 
 	_stats_panel = _build_stats_panel()
 	vbox.add_child(_stats_panel)
+	_pages_panel = PagesPanel.new()
+	vbox.add_child(_pages_panel)
 	_global_panel = _build_global_panel()
 	vbox.add_child(_global_panel)
 	_groups_panel = _build_groups_panel()
@@ -85,7 +88,12 @@ func _ready() -> void:
 func _build_scope_tabs() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
-	for spec: Array in [[Scope.STATS, "STATS"], [Scope.GLOBAL, "GLOBAL"], [Scope.GROUPS, "GROUPS"]]:
+	for spec: Array in [
+		[Scope.STATS, "STATS"],
+		[Scope.PAGES, "PAGES"],
+		[Scope.GLOBAL, "GLOBAL"],
+		[Scope.GROUPS, "GROUPS"],
+	]:
 		var button := Button.new()
 		button.text = spec[1]
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -114,12 +122,16 @@ func _build_metric_toggle() -> HBoxContainer:
 func _set_scope(scope: int) -> void:
 	_scope = scope
 	_stats_panel.visible = scope == Scope.STATS
+	_pages_panel.visible = scope == Scope.PAGES
 	_global_panel.visible = scope == Scope.GLOBAL
 	_groups_panel.visible = scope == Scope.GROUPS
-	_metric_row.visible = scope != Scope.STATS
+	var board := scope == Scope.GLOBAL or scope == Scope.GROUPS
+	_metric_row.visible = board
 	for s: int in _tab_buttons:
 		(_tab_buttons[s] as Button).modulate = (Color.WHITE if s == scope else Color(1, 1, 1, 0.5))
-	if scope != Scope.STATS:
+	if scope == Scope.PAGES:
+		_pages_panel.open()
+	if board:
 		_show_board_intro_once()
 		Leaderboard.refresh_boards()
 	refresh()
@@ -353,6 +365,11 @@ func _dim_status() -> Label:
 
 
 # --- refresh ------------------------------------------------------------------
+
+
+func open() -> void:
+	## From the hub: straight to the pages when there's a new one to read.
+	_set_scope(Scope.PAGES if Story.unread_count() > 0 else _scope)
 
 
 func refresh() -> void:

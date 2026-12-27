@@ -23,7 +23,9 @@ func _ready() -> void:
 		SaveManager.save_now()
 	# Post any dirty score left from a prior session (no-op offline — spec L4).
 	Leaderboard.on_app_launch()
-	mine.setup(Worldgen.new(GameState.world, GameState.hazards, GameState.world_seed))
+	var worldgen := Worldgen.new(GameState.world, GameState.hazards, GameState.world_seed)
+	mine.setup(worldgen)
+	Story.begin(worldgen)
 	mine.player = player
 	player.mine = mine
 	player.stick = hud.stick

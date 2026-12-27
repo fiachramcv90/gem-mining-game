@@ -1,7 +1,8 @@
 # The Deep Crew: story outline
 
-**Status: draft for the owner's approval. Nothing here is built.** Once
-approved it becomes the EP2 phase 5 spec. It builds on the pitch recorded in
+**Status: approved by the owner, 2026-12-27**, with all three recommendations
+at the end. Step 1 is built ([`04-voice-and-pages.md`](04-voice-and-pages.md)).
+It builds on the pitch recorded in
 [`01-owner-decisions.md`](01-owner-decisions.md) §3; what changed from the
 pitch is listed near the end.
 
@@ -177,7 +178,7 @@ Art: everything starts code-drawn. The pieces worth generating are 3a–3d in
 [`02-art-brief.md`](02-art-brief.md), with Wren's portrait first. Wren is 59
 now, so that prompt needs an update once this is approved.
 
-## Questions for the owner
+## Questions for the owner (settled: as recommended)
 
 1. **Is the fifth shard being inside you the right twist?** The clues and the
    ending depend on it. *Recommended: yes.*

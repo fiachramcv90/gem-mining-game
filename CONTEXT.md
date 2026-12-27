@@ -16,7 +16,7 @@ the player digs stay dug between runs.
 ## Surface hub
 
 The minimal above-ground area: sell cargo, refuel/repair, buy upgrades, descend.
-No town, no NPCs.
+No town, and nobody to walk up to: **Wren** is only ever a voice.
 
 ## Wallet
 
@@ -140,6 +140,34 @@ A named, one-time badge earned at a landmark moment (first Bedrock, first
 prize gem banked, first lost run…). **Honorific-only**: a milestone pays
 recognition — a banner and a permanent entry in the **Miner's Log** — never
 money, currency, or capability. Unearned milestones are hidden.
+
+## The Deep Crew
+
+The story: five miners who never came up from Hollow Ridge, forty years ago.
+Told through **pages** and **radio lines**. It pays nothing, and nothing in it is
+ever lost with a run.
+
+## Wren
+
+The crew's radio operator, then and now, and the only living character. Sends
+the digger down. Heard, never met.
+
+## Radio line
+
+One sentence from **Wren** on the banner, tied to something that just happened.
+Each is said once per save, except the hint that says which side a **page** is
+on. Never a modal, and never while the digger is in trouble.
+
+## Page
+
+A sheet from the crew's journals, buried in the rock at a spot fixed by the
+**world seed**. Taken by touch once its tile is open, read in the **Miner's Log**.
+Not **cargo**: no slot, no value, kept on a **run lost**.
+
+## Paper mark
+
+The scrap of paper on the depth rail showing how deep an unfound **page** lies
+and which side of the digger it's on.
 
 ## Nudge
 

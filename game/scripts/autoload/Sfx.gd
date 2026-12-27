@@ -141,6 +141,14 @@ func _build_samples() -> void:
 		_seq([_tone(0.09, [660.0], 0.35, 6.0), _silence(0.05), _tone(0.09, [660.0], 0.35, 6.0)]),
 		ONE_SHOT_RATE
 	)
+	# Wren keying the mic, and a page picked up.
+	_samples["radio"] = _wav(
+		_seq([_tone(0.05, [], 0.12, 20.0, 1.0), _tone(0.07, [1174.7], 0.2, 18.0)]), ONE_SHOT_RATE
+	)
+	_samples["page"] = _wav(
+		_seq([_tone(0.12, [], 0.16, 22.0, 1.0), _tone(0.35, [440.0, 659.3], 0.35, 6.0)]),
+		ONE_SHOT_RATE
+	)
 	_samples["lost"] = _wav(_fall_sting(0.7), ONE_SHOT_RATE)
 	_samples["click"] = _wav(_tone(0.03, [2000.0], 0.3, 60.0, 0.3), ONE_SHOT_RATE)
 	# Loops: 3 depth-crossfaded ambient drones + the engine hum. Placeholder

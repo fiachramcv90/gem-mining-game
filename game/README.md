@@ -4,7 +4,23 @@ The real Godot 4.3+ project, built to
 [`wayfinder/assets/0014-final-spec.md`](../wayfinder/assets/0014-final-spec.md)
 (the binding spec) using the terms of [`CONTEXT.md`](../CONTEXT.md).
 
-## Vertical slice status (session 10 — EP2 phase 2: the world)
+## Vertical slice status (session 11 — EP2 phase 5, step 1: Wren and the pages)
+
+The Deep Crew begins. Spec and rules:
+[`04-voice-and-pages.md`](../wayfinder/enhancement-pack-2/04-voice-and-pages.md).
+
+- **Words** (`scripts/story/StoryText.gd`): 14 pages and Wren's lines.
+- **State** (`Story` autoload): pages found and read, lines heard, the line
+  waiting. Listens to signals the game already sends.
+- **Placement** (`scripts/story/StoryPlaces.gd`): from the world seed, over
+  the generated mine. `Worldgen.tile_code` reads one tile without its chunk.
+- **On screen**: `PagePickup`, `RadioBanner`, the Log's `PagesPanel`, and
+  paper marks on the depth rail in `Readout`.
+- **Art** (`scripts/story/StoryArt.gd`): code-drawn portrait and page.
+- **Save version 6**: adds `story`.
+- **Tests**: 45 now.
+
+## Session 10 — EP2 phase 2: the world
 
 The mockup look, in the game. No new tile layers: the edges and materials
 come from one shader reading one small texture.

@@ -120,9 +120,9 @@ signs**.
 
 ### 3a. Wren, the radio operator: 32×32 portrait (`--size 32x32`)
 
-> A head-and-shoulders portrait of a friendly mine radio operator, 32×32
+> A head-and-shoulders portrait of a friendly mine radio operator aged about 60, 32×32
 > pixels, facing slightly left: big over-ear headset with a small
-> microphone boom, short practical hair, a work jacket in #4D65B4 with a
+> microphone boom, grey hair pinned up in a bun, a work jacket in #4D65B4 with a
 > collar, warm expression. Skin, hair and jacket in a few flat tones each.
 > Background: solid magenta.
 

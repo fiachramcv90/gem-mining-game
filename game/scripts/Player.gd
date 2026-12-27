@@ -123,7 +123,13 @@ func restore_at(pos: Vector2) -> void:
 	_falling = false
 	_reset_drill()
 	cam.snap_home()
-	GameState.set_depth(int(floor(maxf(0.0, _prev_y_tiles))))
+	_report_depth()
+
+
+func _report_depth() -> void:
+	var depth := int(floor(maxf(0.0, _prev_y_tiles)))
+	GameState.set_depth(depth)
+	Story.track(Vector2i(int(floor(global_position.x / tile_px())), depth))
 
 
 func tile_px() -> float:
@@ -364,7 +370,7 @@ func _account_fuel() -> void:
 			(below_prev - below_now) * eco.fuel_ascent_per_tile * Upgrades.ascent_factor()
 		)
 	_prev_y_tiles = y_tiles
-	GameState.set_depth(int(floor(maxf(0.0, y_tiles))))
+	_report_depth()
 
 
 # --- the digger robot (feedback #6, spec §7) -----------------------------------

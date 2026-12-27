@@ -652,6 +652,7 @@ testers trivial.
   account; the web build proves the game first).
 - **Multiplayer.**
 - **Story / NPCs** — depth comes from the upgrade curve, not narrative.
+  (Reopened by EP2: [The Deep Crew](../enhancement-pack-2/03-story-outline.md).)
 - **More than ~8 gem types at launch** (shipping 6: T1–T5 + prize).
 
 ---
