@@ -36,8 +36,9 @@ come from one shader reading one small texture.
   smoke and sparks, and the dusk-to-day change (it just switches).
 - **Cost**: `Darkness.gd` tells the terrain shaders what it fully covers, so
   they skip those pixels.
-- **Tests**: 35 now. New: the map after every way a tile can open, the
-  terrain shaders compiling, gem silhouettes, every painted sprite on the
+- **Tests**: 36 now, run against their own save file. New: the map after
+  every way a tile can open, the terrain shaders compiling and never
+  skipping a lit pixel, gem silhouettes, every painted sprite on the
   64-colour palette, and the whole scene booted from a deep save (robot
   upgrades, darkness behind the title, gear slots off the title).
 

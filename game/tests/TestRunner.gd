@@ -23,6 +23,8 @@ const RESURRECT_64 := (
 	+ "f04f78 f68181 fca790 fdcbb0"
 )
 
+const TEST_SAVE := "user://test_save.dat"
+
 var _failures: Array[String] = []
 var _current := ""
 var _checks := 0
@@ -35,9 +37,15 @@ func _ready() -> void:
 		if n.begins_with("test_"):
 			names.append(n)
 	names.sort()
+	# Never the player's own save: the suite may run on a machine they play on.
+	SaveManager.save_path = TEST_SAVE
+	var clean := SaveManager.build_envelope()
 	for n in names:
 		_current = n
 		call(n)
+		_tidy(clean)
+	if FileAccess.file_exists(TEST_SAVE):
+		DirAccess.remove_absolute(TEST_SAVE)
 	var status := "PASS" if _failures.is_empty() else "FAIL"
 	print(
 		(
@@ -48,6 +56,17 @@ func _ready() -> void:
 	for f in _failures:
 		print("  FAILED ", f)
 	get_tree().quit(0 if _failures.is_empty() else 1)
+
+
+func _tidy(clean: Dictionary) -> void:
+	## After every test, here rather than in the test: a script error aborts
+	## a test before its own last lines.
+	for child in get_children():
+		child.free()
+	get_tree().paused = false
+	Juice._pool.clear()
+	SaveManager.apply_envelope(clean.duplicate(true))
+	Leaderboard.scores_dirty = false
 
 
 func _check(cond: bool, what: String) -> void:
@@ -389,11 +408,6 @@ func test_terrain_map_covers_the_resident_window() -> void:
 
 
 func test_every_way_of_opening_a_tile_updates_the_shader_map() -> void:
-	var dug := GameState.dug.duplicate(true)
-	var collected := GameState.collected.duplicate()
-	var stats := MinersLog.stats.duplicate(true)
-	GameState.dug.clear()
-	GameState.collected.clear()
 	var mine := _test_mine()
 
 	# Cracked rock over plain rock, so the cave-in has something to drop.
@@ -420,7 +434,9 @@ func test_every_way_of_opening_a_tile_updates_the_shader_map() -> void:
 	_check_map_agrees(mine, chunk, "blast")
 
 	var tunnelled := _find(mine, chunk, Worldgen.Kind.ROCK)
+	mine._prize_tiles[tunnelled] = true
 	_check(mine.tunnel_clear(tunnelled), "the scout opened its tile")
+	_check(not mine._prize_tiles.has(tunnelled), "an opened tile keeps no prize glint")
 	_check_map_agrees(mine, chunk, "tunnel")
 
 	# Uploaded as the frame is drawn, so tools and a pausing death both count.
@@ -433,10 +449,6 @@ func test_every_way_of_opening_a_tile_updates_the_shader_map() -> void:
 	mine._free_chunk(chunk)
 	mine._generate_chunk(chunk)
 	_check_map_agrees(mine, chunk, "a revisited chunk")
-	mine.free()
-	GameState.dug = dug
-	GameState.collected = collected
-	MinersLog.stats = stats
 
 
 func _test_mine() -> Mine:
@@ -492,15 +504,10 @@ func test_terrain_shaders_compile_and_match_the_code() -> void:
 		_check(inc.contains(line), "terrain.gdshaderinc has: %s" % line)
 
 
-func test_a_reloaded_game_opens_right() -> void:
-	# The whole scene, booted from a save made deep down with every upgrade
-	# and a tool equipped. The real save file and state are put back after.
-	var env := SaveManager.build_envelope()
-	var had_file := FileAccess.file_exists(SaveManager.SAVE_PATH)
-	var file := (
-		FileAccess.get_file_as_bytes(SaveManager.SAVE_PATH) if had_file else PackedByteArray()
-	)
-	var saved := env.duplicate(true)
+func _boot_deep_save() -> Node:
+	## The whole scene, booted from a save made deep down with every upgrade
+	## and a tool equipped.
+	var saved := SaveManager.build_envelope()
 	saved["world_seed"] = 1234
 	saved["upgrades"] = {"drill": 4, "fuel": 4, "cargo": 4, "hull": 4, "light": 3}
 	saved["run"] = {"pos_x": 8.0, "pos_y": 4808.0, "fuel": 50.0, "hull": 50.0, "cargo": []}
@@ -508,12 +515,16 @@ func test_a_reloaded_game_opens_right() -> void:
 		"unlocked": {"dynamite": true}, "stock": {"dynamite": 2}, "loadout": ["dynamite"]
 	}
 	saved["nudges"] = {}
-	var f := FileAccess.open(SaveManager.SAVE_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(TEST_SAVE, FileAccess.WRITE)
 	f.store_buffer(var_to_bytes(saved))
 	f.close()
-
 	var main := preload("res://scenes/Main.tscn").instantiate()
 	add_child(main)
+	return main
+
+
+func test_a_reloaded_game_opens_right() -> void:
+	var main := _boot_deep_save()
 	var player := main.get_node("Player") as Player
 	_check_eq(Upgrades.levels["drill"], 4, "the save loaded")
 	_check(GameState.depth > 0, "the run resumed at depth")
@@ -539,13 +550,51 @@ func test_a_reloaded_game_opens_right() -> void:
 	for path: String in ["DarknessLayer/Darkness", "BackwallLayer/Backwall"]:
 		_check(main.get_node(path).can_process(), "%s runs behind the title" % path)
 
-	main.free()
-	get_tree().paused = false
-	SaveManager.apply_envelope(env)
-	if had_file:
-		FileAccess.open(SaveManager.SAVE_PATH, FileAccess.WRITE).store_buffer(file)
-	else:
-		DirAccess.remove_absolute(SaveManager.SAVE_PATH)
+
+func test_shaders_never_skip_what_the_darkness_shows() -> void:
+	# The terrain shaders skip pixels they are told the overlay covers. Every
+	# circle the overlay opens (lamp, lava, flare) must be inside a circle the
+	# shaders draw, or a hazard could go missing (§6).
+	var main := _boot_deep_save()
+	var darkness := main.get_node("DarknessLayer/Darkness") as DarknessOverlay
+	var mine := main.get_node("Mine") as Mine
+	var at := (main.get_node("Player") as Player).global_position
+	mine._chunk_lava = {GameState.chunk_of(Vector2i(0, 300)): [at + Vector2(40.0, 60.0)]}
+	darkness.add_flare(at + Vector2(-50.0, 90.0), 5.0, 10.0)
+	darkness._process(0.0)
+
+	var overlay := darkness.material as ShaderMaterial
+	var origin: Vector2 = overlay.get_shader_parameter("world_origin")
+	var px: float = overlay.get_shader_parameter("world_px")
+	var opened: Array[Vector3] = []
+	for kind: String in ["lava", "flare"]:
+		var count: int = overlay.get_shader_parameter(kind + "_count")
+		_check_eq(count, 1, "the overlay opens the %s" % kind)
+		var centres: PackedVector2Array = overlay.get_shader_parameter(kind + "_pos")
+		var radius: Variant = overlay.get_shader_parameter(kind + "_radius")
+		var r: float = radius[0] if radius is PackedFloat32Array else radius
+		var world := (centres[0] - origin) / px
+		opened.append(Vector3(world.x, world.y, r / px))
+	var lit: float = overlay.get_shader_parameter("lit_radius") / px
+
+	_check_eq(mine.terrain_materials.size(), 2, "rock and backwall both hear about it")
+	for mat in mine.terrain_materials:
+		var shared: Variant = mat.get_shader_parameter("lamp")
+		_check(shared is Vector3, "the lit area reaches the shader")
+		if not shared is Vector3:
+			continue
+		var lamp: Vector3 = shared
+		_check(Vector2(lamp.x, lamp.y).distance_to(at) < 0.5, "the lamp is on the digger")
+		_check(lamp.z >= lit, "the whole lit disc is drawn")
+		_check(lamp.z < lit * 2.0, "and the far dark is skipped")
+		var reveals: PackedVector3Array = mat.get_shader_parameter("reveals")
+		var drawn: int = mat.get_shader_parameter("reveal_count")
+		for hole in opened:
+			var covered := false
+			for i in range(drawn):
+				var gap := Vector2(reveals[i].x - hole.x, reveals[i].y - hole.y).length()
+				covered = covered or gap + hole.z <= reveals[i].z + 0.01
+			_check(covered, "a glow at %s is drawn" % hole)
 
 
 func test_every_gem_tier_has_its_own_silhouette() -> void:
