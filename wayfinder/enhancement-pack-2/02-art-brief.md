@@ -6,6 +6,12 @@ Design canvas "Gem Miner new look" (title, surface, mine, garage, parts
 kit). Rock textures, light, sky and HUD are drawn in code; this brief only
 covers pieces that are better drawn than coded.
 
+**Status, 2026-12-27:** the game now has code-drawn versions of the robot
+with its upgrades (1a–1c), the six gems (1d) and the headframe and garage
+exterior (2a). Nothing is waiting on you. Generate those only if you want to
+beat what's there; the most useful pieces now are the **garage interior
+(2b)** and the **Deep Crew set (3a–3d)**.
+
 ## The workflow (every asset)
 
 1. Paste the **style block** below, then the asset's prompt, into Gemini.

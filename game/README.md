@@ -4,7 +4,40 @@ The real Godot 4.3+ project, built to
 [`wayfinder/assets/0014-final-spec.md`](../wayfinder/assets/0014-final-spec.md)
 (the binding spec) using the terms of [`CONTEXT.md`](../CONTEXT.md).
 
-## Vertical slice status (session 9 — EP2 phases 3 + 4: light & HUD)
+## Vertical slice status (session 10 — EP2 phase 2: the world)
+
+The mockup look, in the game. No new tile layers: the edges and materials
+come from one shader reading one small texture.
+
+- **Rock shader** (`shaders/rock.gdshader`, on the one `Rock` layer): five
+  materials generated per world pixel (soil clods, folded clay, sandstone
+  beds, speckled granite, veined bedrock) that interlock over a few tiles
+  where bands meet. Walls next to a tunnel erode up to 3 px, catch light on
+  the top lip and crumble underneath. Looks only: collision and hardness are
+  still whole tiles, and hardness still changes on the exact band row.
+- **Terrain map** (`scripts/TerrainMap.gd`): a 256×256 one-byte-per-tile
+  texture of the resident window, wrapped, 64 KB at any depth. `Mine` writes
+  it wherever a tile opens (`_open_tile`) or a chunk generates.
+- **Backwall + sky** (`shaders/backwall.gdshader`): tunnels get contact
+  shadows, roots, stalactites, mushrooms, rubble, drifting motes, and here
+  and there a timber frame left by the old crew. Above ground: dithered sky,
+  clouds, three parallax ridges, grass, stars if you fly high.
+- **Gems** have one silhouette per tier, in the rock and as pickups, with a
+  glint sliding across. **Gas** rises in wisps, **cracked rock** sheds dust,
+  **lava** flows and heats the rock around it.
+- **Outpost** (`scripts/OutpostArt.gd`): headframe tower, winding wheel and
+  garage, baked once into a sprite. The doorway trigger is unchanged.
+- **Robot v2** (`scripts/RobotArt.gd`): turns and flips with your facing;
+  each Drill, Fuel, Cargo and Hull level changes the sprite. Smokes under
+  30% hull. Hitbox unchanged.
+- **Title**: no backdrop. The live world shows behind it, at dusk, turning
+  to day as you start.
+- **Reduce-motion** stops the terrain shaders' moving details.
+- **Tests**: 33 now. New: the map (wrapping, window size, dig updates), gem
+  silhouettes, every painted sprite on the 64-colour palette, upgrades
+  visibly changing the robot.
+
+## Session 9 — EP2 phases 3 + 4: light & HUD
 
 The first two looks from the Claude Design mockups ("Gem Miner new look"),
 all in code: no new sprites, no economy, worldgen or save changes.
