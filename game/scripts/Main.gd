@@ -5,6 +5,7 @@ extends Node2D
 @onready var mine: Mine = $Mine
 @onready var player: Player = $Player
 @onready var hud: HUD = $HUD
+@onready var backwall: Backwall = $BackwallLayer/Backwall
 @onready var darkness: DarknessOverlay = $DarknessLayer/Darkness
 
 
@@ -28,6 +29,7 @@ func _ready() -> void:
 	player.stick = hud.stick
 	darkness.player = player
 	darkness.mine = mine
+	backwall.setup(mine, hud)
 	# The juice layer's shake target and particle-pool home (spec §7).
 	Juice.register(player.get_node("Camera2D"), mine)
 	# The §16 overlay's counter source (observes the window, never changes it).
@@ -70,21 +72,3 @@ func _on_run_lost(_reason: String, _cargo_lost: int) -> void:
 	# Free respawn at the surface, topped up (GameState already reset the
 	# pressures and forfeited cargo).
 	player.respawn()
-
-
-func _draw() -> void:
-	# Palette sky + surface line so "above ground" reads at a glance. The
-	# sky spans well past the shaft: the unbounded side walls (feedback #2)
-	# draw over it, so the cliff tops read against blue, never the clear
-	# colour. Two tones: deeper blue up high, hazy near the horizon.
-	var shaft_w := GameState.world.shaft_width * GameState.world.tile_px
-	var half_w := shaft_w * 0.5
-	draw_rect(
-		Rect2(Vector2(-shaft_w * 3.0, -2000.0), Vector2(shaft_w * 6.0, 1880.0)),
-		Palette.SKY_HIGH,
-		true
-	)
-	draw_rect(
-		Rect2(Vector2(-shaft_w * 3.0, -120.0), Vector2(shaft_w * 6.0, 120.0)), Palette.SKY_LOW, true
-	)
-	draw_line(Vector2(-half_w, 0), Vector2(half_w, 0), Palette.SURFACE_LINE, 2.0)

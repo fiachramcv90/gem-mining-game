@@ -11,9 +11,11 @@ var tier := 1  # 1..5, or Worldgen.PRIZE_TIER
 var tile := Vector2i.ZERO
 
 var _bob_phase := 0.0
+var _texture: ImageTexture
 
 
 func _ready() -> void:
+	_texture = TileArt.gem_texture(tier)
 	collision_layer = 0
 	collision_mask = 1
 	var shape := CollisionShape2D.new()
@@ -41,20 +43,16 @@ func _on_body_entered(body: Node2D) -> void:
 
 
 func _draw() -> void:
-	var deep := Palette.gem_deep(tier)
-	var light := Palette.gem_light(tier)
-	# A freed gem hovers with a slight bob and a slow facet twinkle — cheap
-	# immediate-mode motion, no frames (spec §7 animation budget).
+	# The stone you saw in the rock, freed: same silhouette, hovering with a
+	# slight bob and a slow twinkle — immediate-mode motion, no frames (spec
+	# §7 animation budget).
 	var t := Time.get_ticks_msec() * 0.001 + _bob_phase
-	var bob := Vector2(0.0, sin(t * 2.4) * 1.2)
-	var pts := PackedVector2Array(
-		[bob + Vector2(0, -5), bob + Vector2(5, 0), bob + Vector2(0, 5), bob + Vector2(-5, 0)]
-	)
-	draw_colored_polygon(pts, deep)
-	# Upper-left facet catches the light.
-	draw_colored_polygon(
-		PackedVector2Array([bob + Vector2(0, -5), bob + Vector2(-5, 0), bob + Vector2(0, 0)]), light
-	)
-	draw_polyline(pts + PackedVector2Array([pts[0]]), deep.darkened(0.35), 1.0)
-	var twinkle := 0.5 + 0.5 * sin(t * 3.1)
-	draw_circle(bob + Vector2(-1, -2), 1.0, Color.WHITE.lerp(light, 0.4 + 0.4 * twinkle))
+	var size := _texture.get_size()
+	var at := (-size * 0.5).floor() + Vector2(0.0, sin(t * 2.4) * 1.2)
+	draw_texture(_texture, at)
+	var twinkle := sin(t * 3.1)
+	if twinkle > 0.6:
+		var arm := 2.0 if twinkle > 0.85 else 1.0
+		var c := at + Vector2(3.0, 2.0)
+		draw_rect(Rect2(c - Vector2(arm, 0.0), Vector2(arm * 2.0 + 1.0, 1.0)), Color.WHITE)
+		draw_rect(Rect2(c - Vector2(0.0, arm), Vector2(1.0, arm * 2.0 + 1.0)), Color.WHITE)

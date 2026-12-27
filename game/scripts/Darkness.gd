@@ -37,6 +37,9 @@ var _beam_dir := Vector2(0.0, 1.0)
 
 
 func _ready() -> void:
+	# The world shows behind the title now, and the title pauses the tree: a
+	# run resumed at depth must still open in its own darkness (§6).
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/darkness.gdshader")
@@ -68,7 +71,10 @@ func _process(delta: float) -> void:
 	_beam_dir = turn_toward(_beam_dir, player.facing, world.headlamp_turn_rate, delta)
 	mat.set_shader_parameter("facing", ct.basis_xform(_beam_dir).normalized())
 	mat.set_shader_parameter("cone_cos", cos(deg_to_rad(world.headlamp_half_angle_deg)))
-	mat.set_shader_parameter("rear_dim", world.headlamp_rear_dim)
+	# The beam's dimming fades in over the first tiles down: no dither
+	# across the open sky, where there is no dark to carve.
+	var buried := clampf(player.global_position.y / tile_px / 12.0, 0.0, 1.0)
+	mat.set_shader_parameter("rear_dim", world.headlamp_rear_dim * buried)
 	mat.set_shader_parameter("rear_from", world.headlamp_rear_from)
 
 	# Prize glints within prize_glint_radius of the player, faded out near

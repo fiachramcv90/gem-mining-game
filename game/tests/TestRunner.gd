@@ -12,6 +12,16 @@ extends Node
 
 ## The digger sits at (5, 5); a shaft-wall cell to its right for the assist.
 const WALL := Vector2i(6, 5)
+## The master palette (spec §7) — the same list tools/art/snap.py snaps to.
+const RESURRECT_64 := (
+	"2e222f 3e3546 625565 966c6c ab947a 694f62 7f708a 9babb2 c7dcd0 ffffff "
+	+ "6e2727 b33831 ea4f36 f57d4a ae2334 e83b3b fb6b1d f79617 f9c22b 7a3045 "
+	+ "9e4539 cd683d e6904e fbb954 4c3e24 676633 a2a947 d5e04b fbff86 165a4c "
+	+ "239063 1ebc73 91db69 cddf6c 313638 374e4a 547e64 92a984 b2ba90 0b5e65 "
+	+ "0b8a8f 0eaf9b 30e1b9 8ff8e2 323353 484a77 4d65b4 4d9be6 8fd3ff 45293f "
+	+ "6b3e75 905ea9 a884f3 eaaded 753c54 a24b6f cf657f ed8099 831c5d c32454 "
+	+ "f04f78 f68181 fca790 fdcbb0"
+)
 
 var _failures: Array[String] = []
 var _current := ""
@@ -349,3 +359,111 @@ func _text_files(dir: String) -> Array[String]:
 		if not d.begins_with(".") and d != "addons":
 			out.append_array(_text_files(dir.path_join(d)))
 	return out
+
+
+# --- world art (EP2 phase 2) ------------------------------------------------------
+
+
+func test_terrain_map_wraps_and_uploads_once() -> void:
+	var map := TerrainMap.new(Mine.WALL_COLUMN)
+	_check_eq(map.column_at(Vector2i(3, 3)), Mine.WALL_COLUMN, "unwritten tiles read as wall")
+	map.put(Vector2i(-1, -1), 7)
+	_check_eq(map.column_at(Vector2i(-1, -1)), 7, "negative tiles wrap")
+	_check_eq(
+		map.column_at(Vector2i(TerrainMap.SIZE - 1, TerrainMap.SIZE - 1)), 7, "same wrapped slot"
+	)
+	_check(map.flush(), "a changed tile uploads")
+	_check(not map.flush(), "nothing changed: no upload")
+	map.put(Vector2i(-1, -1), 7)
+	_check(not map.flush(), "writing the same value is not a change")
+
+
+func test_terrain_map_covers_the_resident_window() -> void:
+	# Two resident tiles must never share a slot, or edges would lie. The
+	# widest window: the view (at the fastest zoom-out) plus the margin ring.
+	var cfg := GameState.world
+	var view := Vector2(440.0, 880.0) / 2.75
+	var chunk_px := float(cfg.chunk_size * cfg.tile_px)
+	var chunks := int(ceil(maxf(view.x, view.y) / chunk_px)) + 1 + 2 * cfg.resident_margin
+	_check(chunks * cfg.chunk_size <= TerrainMap.SIZE, "%d chunks fit the map" % chunks)
+
+
+func test_opening_a_tile_updates_the_shader_map() -> void:
+	var mine := preload("res://scenes/Mine.tscn").instantiate() as Mine
+	add_child(mine)
+	mine.setup(Worldgen.new(GameState.world, GameState.hazards, 1234))
+	var digs := GameState.dug.duplicate(true)
+	mine._generate_chunk(Vector2i(0, 1))
+	var agree := true
+	for y in range(32, 64):
+		for x in range(32):
+			var tile := Vector2i(x, y)
+			var open := mine.terrain.column_at(tile) == TerrainMap.AIR
+			agree = agree and open != mine.is_solid(tile)
+	_check(agree, "the map marks exactly the open tiles as air")
+	var target := Vector2i(-1, -1)
+	for x in range(32):
+		if mine.is_breakable(Vector2i(x, 40)):
+			target = Vector2i(x, 40)
+			break
+	mine.tunnel_clear(target)
+	mine._blast_tile(target)
+	_check_eq(mine.terrain.column_at(target), TerrainMap.AIR, "an opened tile becomes air")
+	GameState.dug = digs
+	mine.free()
+
+
+func test_every_gem_tier_has_its_own_silhouette() -> void:
+	var seen := {}
+	for tier in range(1, Worldgen.PRIZE_TIER + 1):
+		var rows: Array = TileArt.GEMS[tier - 1]
+		var shape := ""
+		for row: String in rows:
+			for ch in row:
+				shape += "." if ch == "." else "#"
+			shape += "/"
+		_check(not seen.has(shape), "tier %d has its own shape" % tier)
+		seen[shape] = true
+		var size := TileArt.rows_size(rows)
+		_check(size.x <= TileArt.PX and size.y <= TileArt.PX, "tier %d fits its tile" % tier)
+
+
+func test_painted_sprites_stay_on_the_palette() -> void:
+	var img := Image.create(24 * TileArt.PX, TileArt.PX, false, Image.FORMAT_RGBA8)
+	for tier in range(1, Worldgen.PRIZE_TIER + 1):
+		TileArt.paint_gem(img, 9 + tier, tier)
+	TileArt.paint_gas(img, 17)
+	TileArt.paint_unstable(img, 21, 3)
+	var maxed := {"drill": 4, "fuel": 4, "cargo": 4, "hull": 4, "light": 3}
+	var images: Array[Image] = [
+		img,
+		RobotArt.body_image(false, maxed),
+		RobotArt.body_image(true, maxed),
+		RobotArt.bit_image(4, 0),
+		OutpostArt.bake().get_image(),
+		TileArt.falling_rock_texture(3).get_image(),
+	]
+	var stray := {}
+	for i in range(images.size()):
+		for y in range(images[i].get_height()):
+			for x in range(images[i].get_width()):
+				var c := images[i].get_pixel(x, y)
+				if c.a > 0.0 and not RESURRECT_64.contains(c.to_html(false)):
+					stray[c.to_html(false)] = i
+	_check(stray.is_empty(), "every painted pixel is a Resurrect-64 swatch (stray: %s)" % stray)
+
+
+func test_upgrades_show_on_the_robot() -> void:
+	var base := {"drill": 0, "fuel": 0, "cargo": 0, "hull": 0, "light": 0}
+	for track: String in ["fuel", "cargo", "hull"]:
+		var before := RobotArt.body_image(false, base).get_data()
+		for level in range(1, 5):
+			var levels := base.duplicate()
+			levels[track] = level
+			var after := RobotArt.body_image(false, levels).get_data()
+			_check(after != before, "%s level %d looks different" % [track, level])
+			before = after
+	var bits := {}
+	for level in range(5):
+		bits[RobotArt.bit_image(level, 0).get_data()] = true
+	_check_eq(bits.size(), 5, "a different bit for every drill level")

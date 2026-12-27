@@ -19,6 +19,11 @@ var _clock := 0.0
 var _hit_player := false
 var _shatter_radius := 3.0
 var _shatter_alpha := 0.9
+var _texture: ImageTexture
+
+
+func _ready() -> void:
+	_texture = TileArt.falling_rock_texture(band)
 
 
 func _physics_process(delta: float) -> void:
@@ -75,15 +80,14 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, _shatter_radius, 0.0, TAU, 20, dust, 2.5)
 		draw_arc(Vector2.ZERO, _shatter_radius * 0.55, 0.0, TAU, 16, dust.lightened(0.2), 1.5)
 		return
-	# The rock itself: band-coloured block with dark cracks, matching the
-	# unstable tile's atlas tell; a sideways tremble sells "about to drop".
+	# The rock itself: the cracked tile come loose; a sideways tremble sells
+	# "about to drop", with grit falling out from under it.
 	var wobble := Vector2.ZERO
 	if _phase == Phase.TREMBLE:
-		wobble.x = sin(_clock * 46.0) * 1.4
-	var base: Color = Palette.band_mid(band)
-	var half := px * 0.5
-	draw_rect(Rect2(wobble - Vector2(half, half), Vector2(px, px)), base, true)
-	var crack := base.darkened(0.55)
-	draw_line(wobble + Vector2(-2, -half), wobble + Vector2(1, half), crack, 1.0)
-	draw_line(wobble + Vector2(1, 0), wobble + Vector2(half, 3), crack, 1.0)
-	draw_rect(Rect2(wobble - Vector2(half, half), Vector2(px, px)), crack, false, 1.0)
+		wobble.x = roundf(sin(_clock * 46.0) * 1.4)
+		for i in range(3):
+			var fall := fposmod(_clock * 30.0 + i * 5.0, 14.0)
+			draw_rect(
+				Rect2(Vector2(-5.0 + i * 5.0, px * 0.5 + fall), Vector2.ONE), Palette.band_rim(band)
+			)
+	draw_texture(_texture, wobble - Vector2(px, px) * 0.5)

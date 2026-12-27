@@ -64,6 +64,13 @@ var _spin := 0.0
 var _drilling := false
 var _last_intent := Vector2.ZERO
 
+# The sprites, rebuilt per upgrade, and which way the hull is turned.
+var _body_side: ImageTexture
+var _body_front: ImageTexture
+var _bits: Array[ImageTexture] = []
+var _front := true
+var _flip := false
+
 # Fall tracking (spec §5): anchor y where the drop began, whether an upward
 # thrust-brace was held at any point during it.
 var _falling := false
@@ -91,6 +98,8 @@ func _ready() -> void:
 	_chips.scale_amount_min = 1.0
 	_chips.scale_amount_max = 1.6
 	add_child(_chips)
+	_rebuild_art()
+	Upgrades.upgrades_changed.connect(_rebuild_art)
 
 
 func respawn() -> void:
@@ -418,8 +427,9 @@ func _draw_cracks(center: Vector2, frac: float) -> void:
 func _draw_robot() -> void:
 	var t := Time.get_ticks_msec() * 0.001
 	var thrusting := _last_intent.length() > intent_threshold
-	# Hover bob: gentle at idle, tighter under thrust.
-	var bob := Vector2(0.0, sin(t * 3.2) * (1.2 if not thrusting else 0.5))
+	# Hover bob: gentle at idle, tighter under thrust; in thirds of an art
+	# pixel (one screen pixel at zoom 3) so the sprite never shimmers.
+	var bob := Vector2(0.0, snappedf(sin(t * 3.2) * (1.2 if not thrusting else 0.5), 1.0 / 3.0))
 	# Landing squash: wider and shorter, recovering elastically.
 	var squash_scale := Vector2(1.0 + (1.0 - _squash) * 0.6, _squash)
 
@@ -450,42 +460,52 @@ func _draw_robot() -> void:
 			Palette.FLAME_HOT
 		)
 
-	draw_set_transform(bob, 0.0, squash_scale)
-	# Skid plates + feet.
-	draw_rect(Rect2(-6, 4, 12, 2), Palette.DIGGER_METAL_DARK, true)
-	draw_rect(Rect2(-6, 5, 3, 2), Palette.DIGGER_DARK, true)
-	draw_rect(Rect2(3, 5, 3, 2), Palette.DIGGER_DARK, true)
-	# Hull.
-	draw_rect(Rect2(-5, -3, 10, 7), Palette.DIGGER_BODY, true)
-	draw_rect(Rect2(-5, 2, 10, 2), Palette.DIGGER_SHADE, true)
-	draw_rect(Rect2(-5, -3, 10, 7), Palette.DIGGER_DARK, false, 1.0)
-	# Rivets.
-	draw_rect(Rect2(-4, -2, 1, 1), Palette.DIGGER_DARK, true)
-	draw_rect(Rect2(3, -2, 1, 1), Palette.DIGGER_DARK, true)
-	# Cab dome + glass.
-	draw_rect(Rect2(-3, -6, 6, 3), Palette.DIGGER_BODY, true)
-	draw_rect(Rect2(-3, -6, 6, 3), Palette.DIGGER_DARK, false, 1.0)
-	draw_rect(Rect2(-2, -5, 4, 2), Palette.DIGGER_GLASS, true)
-	draw_rect(Rect2(-2, -5, 1, 1), Color.WHITE, true)
-	# Headlamp: a warm pixel on the facing side of the dome (the Light track
-	# made visible on the machine).
-	var lamp := Vector2(signf(facing.x) * 3.0 if absf(facing.x) > 0.3 else 0.0, -4.0)
-	draw_rect(Rect2(lamp - Vector2(0.5, 0.5), Vector2(1.5, 1.5)), Palette.PRIZE_GLINT, true)
+	# Digging up or down the robot turns to face you; sideways it flips.
+	if absf(facing.y) > absf(facing.x) * 1.2:
+		_front = true
+	elif absf(facing.x) > absf(facing.y) * 1.2:
+		_front = false
+		_flip = facing.x < 0.0
 
-	# The drill arm, pointing along facing; the bit's chevrons scroll while
+	# The bit points along facing, behind the hull; its grooves step while
 	# drilling so it reads as spinning — code motion, not frames.
-	draw_set_transform(bob + facing * 5.0, facing.angle(), squash_scale)
-	draw_rect(Rect2(-1, -2.5, 3, 5), Palette.DIGGER_METAL_DARK, true)
-	var jab := 0.0
-	if _drilling:
-		jab = absf(sin(_spin * 2.0)) * 1.2
-	var tip := Vector2(7.0 + jab, 0.0)
-	draw_colored_polygon(
-		PackedVector2Array([Vector2(2, -2.5), Vector2(2, 2.5), tip]), Palette.DIGGER_METAL
-	)
-	for i in range(2):
-		var phase := fposmod(_spin + float(i) * 2.6, 5.2) / 5.2
-		var cx := 2.0 + phase * 4.0
-		var half_h := 2.5 * (1.0 - phase * 0.8)
-		draw_line(Vector2(cx, -half_h), Vector2(cx + 0.8, half_h), Palette.DIGGER_METAL_DARK, 1.0)
+	var jab := absf(sin(_spin * 2.0)) * 1.2 if _drilling else 0.0
+	draw_set_transform(bob + facing * (4.0 + jab), facing.angle(), squash_scale)
+	var bit: ImageTexture = _bits[int(_spin * 1.5) % _bits.size()]
+	draw_texture(bit, Vector2(0.0, -4.5))
+
+	var mirror := Vector2(-1.0 if _flip and not _front else 1.0, 1.0)
+	draw_set_transform(bob, 0.0, squash_scale * mirror)
+	draw_texture(_body_front if _front else _body_side, -RobotArt.SIZE * 0.5)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_damage(bob, t)
+
+
+func _draw_damage(bob: Vector2, t: float) -> void:
+	## Under 30% hull the machine shows it: smoke off the dome, a spark now
+	## and then. Same threshold for everyone, no gauge needed.
+	var frac := GameState.hull / maxf(1.0, float(Upgrades.hull_capacity()))
+	if frac >= 0.3:
+		return
+	for i in range(3):
+		var rise := fposmod(t * 0.9 + i / 3.0, 1.0)
+		var drift := sin(t * 2.0 + i * 2.1) * 1.5
+		var at := bob + Vector2(-3.0 + drift, -8.0 - rise * 9.0)
+		var puff := 2.0 if rise > 0.4 else 1.0
+		draw_rect(
+			Rect2(at.floor(), Vector2(puff, puff)), Color(Palette.UI_TEXT_DIM, 0.9 - rise * 0.7)
+		)
+	if fposmod(t * 3.7, 1.0) < 0.18:
+		var side := 5.0 if fposmod(t, 2.0) < 1.0 else -6.0
+		draw_rect(Rect2(bob + Vector2(side, 1.0), Vector2.ONE), Palette.PRIZE_GLINT)
+
+
+func _rebuild_art() -> void:
+	## Upgrades show on the machine (RobotArt); rebuilt only when one lands.
+	_body_side = ImageTexture.create_from_image(RobotArt.body_image(false, Upgrades.levels))
+	_body_front = ImageTexture.create_from_image(RobotArt.body_image(true, Upgrades.levels))
+	_bits.clear()
+	for frame in range(RobotArt.BIT_FRAMES):
+		_bits.append(
+			ImageTexture.create_from_image(RobotArt.bit_image(Upgrades.levels["drill"], frame))
+		)

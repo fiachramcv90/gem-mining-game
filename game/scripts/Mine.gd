@@ -10,12 +10,17 @@ extends Node2D
 # Atlas columns: 0-4 band rock, 5-9 band halo, 10-14 gems T1-T5,
 # 15 prize, 16 bedrock, 17-20 gas tell for bands Clay-Bedrock,
 # 21-22 cracked/unstable tell for Granite-Bedrock, 23 lava.
-# Painted by TileArt on the Resurrect-64 palette (spec §7).
+# The column is what the terrain shaders know a tile by (TerrainMap): the
+# rock itself is drawn by rock.gdshader, and the atlas holds only the
+# sprites it lays over the rock (TileArt, Resurrect-64 palette, spec §7).
 const ATLAS_TILES := 24
+const WALL_COLUMN := 16
 const LAVA_COLUMN := 23
 
 var player: Node2D
 var worldgen: Worldgen
+## What the rock and backwall shaders read: one byte per resident tile.
+var terrain := TerrainMap.new(WALL_COLUMN)
 
 var _source_id := -1
 ## chunk -> {tile -> code}: the resident window's tile codes (hardness/gem
@@ -35,12 +40,20 @@ var _chunk_lava_shapes := {}
 var _lava_volume: Area2D
 var _lava_accum := 0.0
 
+## The shaders' other inputs, built once: sprites, motifs, noise lattice.
+var _overlay: ImageTexture
+var _decals := TileArt.decal_texture()
+var _noise := TerrainMap.noise_texture()
+
 @onready var rock: TileMapLayer = $Rock
 @onready var pickups_root: Node2D = $Pickups
 
 
 func _ready() -> void:
 	rock.tile_set = _build_tile_set()
+	rock.material = _rock_material()
+	_apply_motion()
+	Settings.settings_changed.connect(_apply_motion)
 	_lava_volume = Area2D.new()
 	_lava_volume.collision_layer = 0
 	_lava_volume.collision_mask = 1  # scans for the digger's body layer
@@ -58,6 +71,12 @@ func warm_start() -> void:
 	for cc in _desired_chunks().keys():
 		if not _chunk_codes.has(cc):
 			_generate_chunk(cc)
+	terrain.flush()
+
+
+func _process(_delta: float) -> void:
+	# Digs, blasts, cave-ins and new chunks all land in one upload a frame.
+	terrain.flush()
 
 
 func _physics_process(delta: float) -> void:
@@ -119,7 +138,13 @@ func _desired_chunks() -> Dictionary:
 func _generate_chunk(cc: Vector2i) -> void:
 	var cells := worldgen.chunk_cells(cc)
 	var codes := {}
-	for tile in cells.keys():
+	# The same chunk as the shaders see it: one column byte per tile.
+	var cs := worldgen.config.chunk_size
+	var origin := cc * cs
+	var columns := PackedByteArray()
+	columns.resize(cs * cs)
+	columns.fill(TerrainMap.AIR)
+	for tile: Vector2i in cells.keys():
 		var code: int = cells[tile]
 		if GameState.is_dug(tile):
 			# Re-apply deltas (spec §12): dug rock stays open; a dug but
@@ -137,8 +162,11 @@ func _generate_chunk(cc: Vector2i) -> void:
 			_prize_tiles[tile] = true
 		if Worldgen.kind_of(code) == Worldgen.Kind.LAVA:
 			_add_lava_tile(cc, tile)
-		rock.set_cell(tile, _source_id, _atlas_for_code(code))
+		var atlas := _atlas_for_code(code)
+		rock.set_cell(tile, _source_id, atlas)
+		columns[(tile.y - origin.y) * cs + tile.x - origin.x] = atlas.x
 	_chunk_codes[cc] = codes
+	terrain.put_block(origin, cs, columns)
 
 
 func _add_lava_tile(cc: Vector2i, tile: Vector2i) -> void:
@@ -215,16 +243,24 @@ func dig(tile: Vector2i) -> void:
 		Vector2(tile) * px_f + Vector2(px_f, px_f) * 0.5, worldgen.band_index(tile.y), kind
 	)
 	GameState.mark_dug(tile)
-	rock.erase_cell(tile)
-	var cc := GameState.chunk_of(tile)
-	if _chunk_codes.has(cc):
-		_chunk_codes[cc].erase(tile)
-	_prize_tiles.erase(tile)
+	var cc := _open_tile(tile)
 	if kind == Worldgen.Kind.GAS:
 		_burst_gas(tile, Worldgen.aux_of(code))
 	if kind == Worldgen.Kind.GEM or kind == Worldgen.Kind.PRIZE:
 		_spawn_pickup(cc, tile, Worldgen.aux_of(code))
 	_check_undermined(tile)
+
+
+func _open_tile(tile: Vector2i) -> Vector2i:
+	## Every way a tile stops being solid ends here: the cell, its code, its
+	## glint and its byte in the shaders' map go together. Returns its chunk.
+	rock.erase_cell(tile)
+	terrain.put(tile, TerrainMap.AIR)
+	var cc := GameState.chunk_of(tile)
+	if _chunk_codes.has(cc):
+		_chunk_codes[cc].erase(tile)
+	_prize_tiles.erase(tile)
+	return cc
 
 
 # --- EP1 consumables: dynamite blast + scout tunnel ---------------------------
@@ -269,11 +305,7 @@ func _blast_tile(tile: Vector2i) -> void:
 	# never counts toward tiles_dug or bursts gas onto you — the blast's only
 	# damage is its own retreat gamble).
 	GameState.mark_dug(tile, false)
-	rock.erase_cell(tile)
-	var cc := GameState.chunk_of(tile)
-	if _chunk_codes.has(cc):
-		_chunk_codes[cc].erase(tile)
-	_prize_tiles.erase(tile)
+	_open_tile(tile)
 	Juice.burst(world_center(tile), Palette.band_mid(worldgen.band_index(tile.y)), 4)
 
 
@@ -291,10 +323,7 @@ func tunnel_clear(tile: Vector2i) -> bool:
 	):
 		return false
 	GameState.mark_dug(tile, false)
-	rock.erase_cell(tile)
-	var cc := GameState.chunk_of(tile)
-	if _chunk_codes.has(cc):
-		_chunk_codes[cc].erase(tile)
+	_open_tile(tile)
 	Juice.burst(world_center(tile), Palette.band_dark(worldgen.band_index(tile.y)), 3)
 	return true
 
@@ -312,10 +341,7 @@ func _check_undermined(dug_tile: Vector2i) -> void:
 	while Worldgen.kind_of(code_at(above)) == Worldgen.Kind.UNSTABLE:
 		var band := Worldgen.aux_of(code_at(above))
 		GameState.mark_dug(above, false)
-		rock.erase_cell(above)
-		var cc := GameState.chunk_of(above)
-		if _chunk_codes.has(cc):
-			_chunk_codes[cc].erase(above)
+		_open_tile(above)
 		var drop := CaveInRock.new()
 		drop.mine = self
 		drop.band = band
@@ -424,28 +450,67 @@ func _spawn_pickup(cc: Vector2i, tile: Vector2i, tier: int) -> void:
 # --- the runtime TileSet, painted by TileArt (spec §7) -------------------------
 
 
+func _rock_material() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/rock.gdshader")
+	share_terrain(mat)
+	mat.set_shader_parameter("overlay", _overlay)
+	var ramps := PackedColorArray()
+	for band in range(5):
+		ramps.append(Palette.band_deep(band))
+		ramps.append(Palette.band_dark(band))
+		ramps.append(Palette.band_mid(band))
+		ramps.append(Palette.band_light(band))
+		ramps.append(Palette.band_rim(band))
+	mat.set_shader_parameter("ramps", ramps)
+	mat.set_shader_parameter(
+		"wall_ramp", PackedColorArray([Palette.WALL_DARK, Palette.WALL_CHISEL, Palette.WALL_FLECK])
+	)
+	mat.set_shader_parameter("grass_ramp", PackedColorArray(Palette.GRASS))
+	mat.set_shader_parameter(
+		"lava_ramp",
+		PackedColorArray(
+			[Palette.LAVA_CRUST, Palette.LAVA_DEEP, Palette.LAVA_MID, Palette.LAVA_HOT]
+		)
+	)
+	mat.set_shader_parameter("gas_ramp", PackedColorArray([Palette.GAS_WISP, Palette.GAS_DEEP]))
+	mat.set_shader_parameter("glint", Palette.PRIZE_GLINT)
+	return mat
+
+
+func share_terrain(mat: ShaderMaterial) -> void:
+	## Hand a terrain.gdshaderinc shader its world data (rock and backwall
+	## read the same textures).
+	mat.set_shader_parameter("tile_map", terrain.texture)
+	mat.set_shader_parameter("noise_tex", _noise)
+	mat.set_shader_parameter("decals", _decals)
+	var edges := GameState.world.band_edges
+	mat.set_shader_parameter("band_starts", Vector4(edges[1], edges[2], edges[3], edges[4]))
+
+
+func _apply_motion() -> void:
+	var motion := 0.0 if Settings.reduce_motion() else 1.0
+	(rock.material as ShaderMaterial).set_shader_parameter("motion", motion)
+
+
 func _build_tile_set() -> TileSet:
 	var px: int = GameState.world.tile_px
 	var img := Image.create(ATLAS_TILES * px, px, false, Image.FORMAT_RGBA8)
-	for i in range(5):
-		TileArt.paint_rock(img, i, px, i, false)
-		TileArt.paint_rock(img, 5 + i, px, i, true)
-	for i in range(5):
-		TileArt.paint_gem(img, 10 + i, px, i + 1)
-	TileArt.paint_prize(img, 15, px)
-	TileArt.paint_wall(img, 16, px)
-	for i in range(1, 5):
-		TileArt.paint_gas(img, 16 + i, px, i)
-	for i in range(3, 5):
-		TileArt.paint_unstable(img, 18 + i, px, i)
-	TileArt.paint_lava(img, LAVA_COLUMN, px)
+	for tier in range(1, Worldgen.PRIZE_TIER + 1):
+		TileArt.paint_gem(img, 9 + tier, tier)
+	for band in range(1, 5):
+		TileArt.paint_gas(img, 16 + band)
+	for band in range(3, 5):
+		TileArt.paint_unstable(img, 18 + band, band)
+	_overlay = ImageTexture.create_from_image(img)
 
 	var ts := TileSet.new()
 	ts.tile_size = Vector2i(px, px)
 	ts.add_physics_layer()
 	ts.set_physics_layer_collision_layer(0, 1)
 	var src := TileSetAtlasSource.new()
-	src.texture = ImageTexture.create_from_image(img)
+	src.texture = _overlay
+	src.use_texture_padding = false  # the shader draws; no second copy
 	src.texture_region_size = Vector2i(px, px)
 	# The source must be added to the TileSet BEFORE tiles get collision:
 	# TileData only knows the set's physics layers once the source is bound.
@@ -466,7 +531,7 @@ func _build_tile_set() -> TileSet:
 
 func _atlas_for_code(code: int) -> Vector2i:
 	var aux := Worldgen.aux_of(code)
-	var col := 16  # bedrock fallback
+	var col := WALL_COLUMN  # bedrock fallback
 	match Worldgen.kind_of(code):
 		Worldgen.Kind.ROCK:
 			col = aux

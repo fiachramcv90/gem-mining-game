@@ -142,6 +142,10 @@ func is_idle() -> bool:
 	)
 
 
+func on_title() -> bool:
+	return _title.visible
+
+
 func _roundtrip_pulse_active() -> bool:
 	## The round-trip warning condition (spec §9) — one definition, shared
 	## with the gauge that draws the pulse.
