@@ -27,6 +27,7 @@ func _ready() -> void:
 	mine.player = player
 	player.mine = mine
 	player.stick = hud.stick
+	player.rebuild_art()
 	darkness.player = player
 	darkness.mine = mine
 	backwall.setup(mine, hud)

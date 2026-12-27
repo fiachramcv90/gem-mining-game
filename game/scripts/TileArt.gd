@@ -209,6 +209,10 @@ const DECALS: Array = [
 	],
 ]
 
+## Freed stones by tier and loose blocks by band, painted once and shared.
+static var _gem_textures := {}
+static var _rock_textures := {}
+
 
 static func hash2(x: int, y: int, salt: int) -> int:
 	## Small deterministic pixel hash (art only — worldgen has its own).
@@ -256,11 +260,14 @@ static func paint_gem(img: Image, col: int, tier: int) -> void:
 
 static func gem_texture(tier: int) -> ImageTexture:
 	## The freed stone, for GemPickup: the same silhouette the tile showed.
+	if _gem_textures.has(tier):
+		return _gem_textures[tier]
 	var rows: Array = GEMS[tier - 1]
 	var size := rows_size(rows)
 	var img := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 	stamp(img, Vector2i.ZERO, rows, gem_key(tier))
-	return ImageTexture.create_from_image(img)
+	_gem_textures[tier] = ImageTexture.create_from_image(img)
+	return _gem_textures[tier]
 
 
 static func paint_gas(img: Image, col: int) -> void:
@@ -313,6 +320,8 @@ static func decal_texture() -> ImageTexture:
 static func falling_rock_texture(band: int) -> ImageTexture:
 	## One loose block for CaveInRock: chipped corners, the band's own ramp,
 	## the same crack the tile showed.
+	if _rock_textures.has(band):
+		return _rock_textures[band]
 	var img := Image.create(PX, PX, false, Image.FORMAT_RGBA8)
 	for y in range(PX):
 		for x in range(PX):
@@ -328,4 +337,5 @@ static func falling_rock_texture(band: int) -> ImageTexture:
 				c = Palette.band_light(band)
 			img.set_pixel(x, y, Palette.band_deep(band) if edge == 0 else c)
 	paint_unstable(img, 0, band)
-	return ImageTexture.create_from_image(img)
+	_rock_textures[band] = ImageTexture.create_from_image(img)
+	return _rock_textures[band]

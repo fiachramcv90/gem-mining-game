@@ -37,9 +37,9 @@ timeout 180 xvfb-run -a -s "-screen 0 880x1760x24" \
 	"$godot" --rendering-driver opengl3 --resolution 440x880 2>&1 \
 	| tee "$work/run.log" | grep -E "^TOUR" || true
 
-if grep -qiE "SCRIPT ERROR|Parse Error|Failed to load script|Invalid call" "$work/run.log"; then
-	echo "capture run logged a script error:" >&2
-	grep -iE "SCRIPT ERROR|Parse Error|Failed to load script|Invalid call" -A3 "$work/run.log" >&2
+if grep -qiE "SCRIPT ERROR|SHADER ERROR|Parse Error|Failed to load script|Invalid call" "$work/run.log"; then
+	echo "capture run logged a script or shader error:" >&2
+	grep -iE "SCRIPT ERROR|SHADER ERROR|Parse Error|Failed to load script|Invalid call" -A3 "$work/run.log" >&2
 	exit 1
 fi
 [ -f "$out/sheet.png" ] || { echo "no contact sheet written" >&2; exit 1; }

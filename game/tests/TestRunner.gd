@@ -388,29 +388,164 @@ func test_terrain_map_covers_the_resident_window() -> void:
 	_check(chunks * cfg.chunk_size <= TerrainMap.SIZE, "%d chunks fit the map" % chunks)
 
 
-func test_opening_a_tile_updates_the_shader_map() -> void:
+func test_every_way_of_opening_a_tile_updates_the_shader_map() -> void:
+	var dug := GameState.dug.duplicate(true)
+	var collected := GameState.collected.duplicate()
+	var stats := MinersLog.stats.duplicate(true)
+	GameState.dug.clear()
+	GameState.collected.clear()
+	var mine := _test_mine()
+
+	# Cracked rock over plain rock, so the cave-in has something to drop.
+	var undermined := Vector2i.ZERO
+	var chunk := Vector2i.ZERO
+	for cy in range(9, 20):
+		chunk = Vector2i(0, cy)
+		mine._generate_chunk(chunk)
+		undermined = _find(mine, chunk, Worldgen.Kind.UNSTABLE, Vector2i.DOWN)
+		if undermined != Vector2i.MAX:
+			break
+	_check(undermined != Vector2i.MAX, "the test mine has a cave-in to trigger")
+	_check_map_agrees(mine, chunk, "a generated chunk")
+	_check(mine.terrain.flush(), "a generated chunk uploads")
+
+	mine.dig(undermined + Vector2i.DOWN)
+	_check(not mine.is_solid(undermined + Vector2i.DOWN), "dig opened its tile")
+	_check(not mine.is_solid(undermined), "the cave-in opened the tile above")
+	_check_map_agrees(mine, chunk, "dig and cave-in")
+
+	var blasted := _find(mine, chunk, Worldgen.Kind.ROCK)
+	mine._blast_tile(blasted)
+	_check(not mine.is_solid(blasted), "the blast opened its tile")
+	_check_map_agrees(mine, chunk, "blast")
+
+	var tunnelled := _find(mine, chunk, Worldgen.Kind.ROCK)
+	_check(mine.tunnel_clear(tunnelled), "the scout opened its tile")
+	_check_map_agrees(mine, chunk, "tunnel")
+
+	# Uploaded as the frame is drawn, so tools and a pausing death both count.
+	_check(
+		RenderingServer.frame_pre_draw.is_connected(mine.terrain.flush),
+		"changes upload before every draw"
+	)
+
+	# Leaving and coming back rebuilds the same map from the deltas.
+	mine._free_chunk(chunk)
+	mine._generate_chunk(chunk)
+	_check_map_agrees(mine, chunk, "a revisited chunk")
+	mine.free()
+	GameState.dug = dug
+	GameState.collected = collected
+	MinersLog.stats = stats
+
+
+func _test_mine() -> Mine:
 	var mine := preload("res://scenes/Mine.tscn").instantiate() as Mine
 	add_child(mine)
 	mine.setup(Worldgen.new(GameState.world, GameState.hazards, 1234))
-	var digs := GameState.dug.duplicate(true)
-	mine._generate_chunk(Vector2i(0, 1))
-	var agree := true
-	for y in range(32, 64):
-		for x in range(32):
-			var tile := Vector2i(x, y)
-			var open := mine.terrain.column_at(tile) == TerrainMap.AIR
-			agree = agree and open != mine.is_solid(tile)
-	_check(agree, "the map marks exactly the open tiles as air")
-	var target := Vector2i(-1, -1)
-	for x in range(32):
-		if mine.is_breakable(Vector2i(x, 40)):
-			target = Vector2i(x, 40)
-			break
-	mine.tunnel_clear(target)
-	mine._blast_tile(target)
-	_check_eq(mine.terrain.column_at(target), TerrainMap.AIR, "an opened tile becomes air")
-	GameState.dug = digs
-	mine.free()
+	return mine
+
+
+func _find(mine: Mine, chunk: Vector2i, kind: int, over := Vector2i.ZERO) -> Vector2i:
+	## First tile of a kind in the chunk; with `over`, one whose neighbour
+	## that way is plain rock. Vector2i.MAX if there is none.
+	var cs := GameState.world.chunk_size
+	for y in range(cs - 1):
+		for x in range(cs):
+			var tile := chunk * cs + Vector2i(x, y)
+			if Worldgen.kind_of(mine.code_at(tile)) != kind:
+				continue
+			var next := Worldgen.kind_of(mine.code_at(tile + over))
+			if over == Vector2i.ZERO or next == Worldgen.Kind.ROCK:
+				return tile
+	return Vector2i.MAX
+
+
+func _check_map_agrees(mine: Mine, chunk: Vector2i, what: String) -> void:
+	var cs := GameState.world.chunk_size
+	var wrong := 0
+	for y in range(cs):
+		for x in range(cs):
+			var tile := chunk * cs + Vector2i(x, y)
+			var want := TerrainMap.AIR
+			if mine.is_solid(tile):
+				want = mine._atlas_for_code(mine.code_at(tile)).x
+			wrong += int(mine.terrain.column_at(tile) != want)
+	_check_eq(wrong, 0, "%s: tiles the shaders see wrongly" % what)
+
+
+func test_terrain_shaders_compile_and_match_the_code() -> void:
+	# A shader that fails to compile only logs, and has no uniforms.
+	for file: String in ["rock", "backwall", "darkness"]:
+		var shader := load("res://shaders/%s.gdshader" % file) as Shader
+		_check(not shader.get_shader_uniform_list().is_empty(), "%s.gdshader compiles" % file)
+	# The numbers the shaders and the scripts each have to spell out.
+	var inc := FileAccess.get_file_as_string("res://shaders/terrain.gdshaderinc")
+	for line: String in [
+		"const int AIR = %d;" % TerrainMap.AIR,
+		"const int WALL = %d;" % Mine.WALL_COLUMN,
+		"const int LAVA = %d;" % Mine.LAVA_COLUMN,
+		"texelFetch(tile_map, t & ivec2(%d), 0)" % TerrainMap.MASK,
+		"texelFetch(noise_tex, w & ivec2(%d), 0)" % (TerrainMap.NOISE_SIZE - 1),
+		"uniform vec3 reveals[%d];" % (DarknessOverlay.MAX_LAVA_GLOWS + DarknessOverlay.MAX_FLARES),
+	]:
+		_check(inc.contains(line), "terrain.gdshaderinc has: %s" % line)
+
+
+func test_a_reloaded_game_opens_right() -> void:
+	# The whole scene, booted from a save made deep down with every upgrade
+	# and a tool equipped. The real save file and state are put back after.
+	var env := SaveManager.build_envelope()
+	var had_file := FileAccess.file_exists(SaveManager.SAVE_PATH)
+	var file := (
+		FileAccess.get_file_as_bytes(SaveManager.SAVE_PATH) if had_file else PackedByteArray()
+	)
+	var saved := env.duplicate(true)
+	saved["world_seed"] = 1234
+	saved["upgrades"] = {"drill": 4, "fuel": 4, "cargo": 4, "hull": 4, "light": 3}
+	saved["run"] = {"pos_x": 8.0, "pos_y": 4808.0, "fuel": 50.0, "hull": 50.0, "cargo": []}
+	saved["consumables"] = {
+		"unlocked": {"dynamite": true}, "stock": {"dynamite": 2}, "loadout": ["dynamite"]
+	}
+	saved["nudges"] = {}
+	var f := FileAccess.open(SaveManager.SAVE_PATH, FileAccess.WRITE)
+	f.store_buffer(var_to_bytes(saved))
+	f.close()
+
+	var main := preload("res://scenes/Main.tscn").instantiate()
+	add_child(main)
+	var player := main.get_node("Player") as Player
+	_check_eq(Upgrades.levels["drill"], 4, "the save loaded")
+	_check(GameState.depth > 0, "the run resumed at depth")
+	_check(Loadout.has_equipped_gear(), "with gear equipped")
+	for front: bool in [false, true]:
+		var shown := player._body_front if front else player._body_side
+		_check(
+			shown.get_image().get_data() == RobotArt.body_image(front, Upgrades.levels).get_data(),
+			"the robot wears its upgrades after a load (front: %s)" % front
+		)
+	_check(
+		Upgrades.upgrades_changed.is_connected(player.rebuild_art), "buying an upgrade repaints it"
+	)
+
+	# Behind the title: gear hidden, its one-shot nudge unspent, and the
+	# darkness and backwall still running although the tree is paused (§6).
+	var hud := main.get_node("HUD") as HUD
+	_check(hud.on_title() and get_tree().paused, "the title is up")
+	hud._process(0.0)
+	hud._consumables_hud._process(0.0)
+	_check(not hud._consumables_hud.visible, "gear slots stay off the title")
+	_check(not Nudges.hud_gear_shown, "the gear nudge waits for the run")
+	for path: String in ["DarknessLayer/Darkness", "BackwallLayer/Backwall"]:
+		_check(main.get_node(path).can_process(), "%s runs behind the title" % path)
+
+	main.free()
+	get_tree().paused = false
+	SaveManager.apply_envelope(env)
+	if had_file:
+		FileAccess.open(SaveManager.SAVE_PATH, FileAccess.WRITE).store_buffer(file)
+	else:
+		DirAccess.remove_absolute(SaveManager.SAVE_PATH)
 
 
 func test_every_gem_tier_has_its_own_silhouette() -> void:
@@ -455,14 +590,18 @@ func test_painted_sprites_stay_on_the_palette() -> void:
 
 func test_upgrades_show_on_the_robot() -> void:
 	var base := {"drill": 0, "fuel": 0, "cargo": 0, "hull": 0, "light": 0}
-	for track: String in ["fuel", "cargo", "hull"]:
-		var before := RobotArt.body_image(false, base).get_data()
-		for level in range(1, 5):
-			var levels := base.duplicate()
-			levels[track] = level
-			var after := RobotArt.body_image(false, levels).get_data()
-			_check(after != before, "%s level %d looks different" % [track, level])
-			before = after
+	for front: bool in [false, true]:
+		for track: String in ["fuel", "cargo", "hull", "light"]:
+			var before := RobotArt.body_image(front, base).get_data()
+			for level in range(1, Upgrades.max_level(track) + 1):
+				var levels := base.duplicate()
+				levels[track] = level
+				var after := RobotArt.body_image(front, levels).get_data()
+				_check(
+					after != before,
+					"%s level %d looks different (front: %s)" % [track, level, front]
+				)
+				before = after
 	var bits := {}
 	for level in range(5):
 		bits[RobotArt.bit_image(level, 0).get_data()] = true

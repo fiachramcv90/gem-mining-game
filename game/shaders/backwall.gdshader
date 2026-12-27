@@ -145,7 +145,9 @@ void fragment() {
 	ivec2 w = ivec2(floor((p - world_origin) / scale));
 	ivec2 t = w >> ivec2(4);
 	ivec2 l = w & ivec2(15);
-	if (w.y < 0) {
+	if (in_the_dark(vec2(w))) {
+		COLOR = marks[4];
+	} else if (w.y < 0) {
 		// Blades on the turf (rock.gdshader draws the turf itself).
 		int under = column_at(ivec2(t.x, 0));
 		int blade = int(hp(ivec2(w.x, 23)) * 5.0) - 1;

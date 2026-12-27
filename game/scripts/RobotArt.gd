@@ -4,7 +4,7 @@ extends RefCounted
 ## kit" board, and rebuilt when an upgrade lands so the shop shows up on the
 ## machine: the bit changes metal with Drill, a tank grows on its back with
 ## Fuel, crates stack on top with Cargo, armour bolts on with Hull, and the
-## lamp widens with Light. Same one-tile footprint; the hitbox never moves.
+## lamp grows with Light. Same one-tile footprint; the hitbox never moves.
 
 const SIZE := Vector2(24, 24)
 ## Where the hull's top-left sits in the texture; the texture's centre is
@@ -60,6 +60,7 @@ static func body_image(front: bool, levels: Dictionary) -> Image:
 	var at := HULL_AT if not front else HULL_AT + Vector2i(0, 1)
 	var hull: int = levels.get("hull", 0)
 	if front:
+		_add_tank_tops(img, at, levels.get("fuel", 0))
 		_add_rack(img, at + Vector2i(7, 0), levels.get("cargo", 0), true)
 	else:
 		_add_tank(img, at + Vector2i(0, 10), levels.get("fuel", 0))
@@ -77,6 +78,7 @@ static func body_image(front: bool, levels: Dictionary) -> Image:
 		"S": Palette.DIGGER_DARK if hull > 0 else Palette.DIGGER_BODY,
 	}
 	TileArt.stamp(img, at, FRONT if front else SIDE, key)
+	_add_lamp(img, at, levels.get("light", 0), front)
 	if hull > 0:
 		_add_armour(img, at, hull, front)
 	return img
@@ -110,6 +112,29 @@ static func _add_tank(img: Image, foot: Vector2i, level: int) -> void:
 	img.fill_rect(Rect2i(foot - Vector2i(1, h - 1), Vector2i(1, h - 2)), Palette.DIGGER_METAL_DARK)
 	if level >= 4:
 		img.fill_rect(Rect2i(foot - Vector2i(2, h - 3), Vector2i(2, 1)), Palette.UI_FUEL)
+
+
+static func _add_tank_tops(img: Image, at: Vector2i, level: int) -> void:
+	## Seen from the front the tanks stand up behind the shoulders, a pixel
+	## taller per Fuel level.
+	if level <= 0:
+		return
+	for side in range(2):
+		var x := at.x + (0 if side == 0 else 12)
+		var top := at.y + 3 - level
+		img.fill_rect(Rect2i(x, top, 2, level + 1), Palette.DIGGER_DARK)
+		img.fill_rect(Rect2i(x + 1 - side, top + 1, 1, level), Palette.DIGGER_METAL)
+		if level >= 4:
+			img.set_pixel(x + 1 - side, top + 2, Palette.UI_FUEL)
+
+
+static func _add_lamp(img: Image, at: Vector2i, level: int, front: bool) -> void:
+	## Level 1 lights the lamp (the "L" pixels); each level after adds a row.
+	var rows := [5, 6] if front else [5, 8]
+	for i in range(mini(level - 1, rows.size())):
+		img.set_pixelv(at + Vector2i(10, rows[i]), Palette.PRIZE_GLINT)
+		if front:
+			img.set_pixelv(at + Vector2i(3, rows[i]), Palette.PRIZE_GLINT)
 
 
 static func _add_rack(img: Image, foot: Vector2i, level: int, front: bool) -> void:

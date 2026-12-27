@@ -82,19 +82,32 @@ int bite(float along, float edge) {
 	return int(floor(vn(vec2(along, edge * 11.0), 2.3) * 2.99));
 }
 
+bool vein(int col) {
+	return col >= 5 && col <= 15;
+}
+
 void fragment() {
 	ivec2 w = ivec2(floor(world));
 	ivec2 t = w >> ivec2(4);
 	ivec2 l = w & ivec2(15);
 	int col = column_at(t);
+	bool hidden = in_the_dark(world);
 	float now = ticks(TIME);
 
-	int cu = column_at(t + ivec2(0, -1));
-	int cd = column_at(t + ivec2(0, 1));
-	int cl = column_at(t + ivec2(-1, 0));
-	int cr = column_at(t + ivec2(1, 0));
+	int cu = AIR;
+	int cd = AIR;
+	int cl = AIR;
+	int cr = AIR;
+	if (!hidden) {
+		cu = column_at(t + ivec2(0, -1));
+		cd = column_at(t + ivec2(0, 1));
+		cl = column_at(t + ivec2(-1, 0));
+		cr = column_at(t + ivec2(1, 0));
+	}
 
-	if (col == LAVA) {
+	if (hidden) {
+		COLOR = wall_ramp[0];
+	} else if (col == LAVA) {
 		// Molten: flowing blobs, cooled crust, a bright rippling surface.
 		int top = cu == AIR ? 1 + int(floor(sin(float(w.x) * 0.35 + now * 2.0) + 0.5)) : -1;
 		if (l.y < top) {
@@ -138,11 +151,17 @@ void fragment() {
 		} else {
 			// Ring rock around a vein: the same material, a step darker and
 			// tighter-grained. The outline wobbles so it reads as geology.
-			vec2 jit = (vec2(vn(vec2(w), 5.0), vn(vec2(w) + 71.0, 5.0)) - 0.5) * 9.0;
-			int near = column_at((w + ivec2(floor(jit))) >> ivec2(4));
-			bool halo = col >= 5 && col <= 15;
-			if (col <= 9 && near != AIR) {
-				halo = near >= 5 && near <= 15;
+			// It wobbles under half a tile, so only the three tiles nearest this
+			// corner matter: if they all agree there is no outline here.
+			bool halo = vein(col);
+			if (col <= 9) {
+				ivec2 side = ivec2(l.x > 7 ? 1 : -1, l.y > 7 ? 1 : -1);
+				if (vein(side.x > 0 ? cr : cl) != halo || vein(side.y > 0 ? cd : cu) != halo
+						|| vein(column_at(t + side)) != halo) {
+					vec2 jit = (vec2(vn(vec2(w), 5.0), vn(vec2(w) + 71.0, 5.0)) - 0.5) * 9.0;
+					int near = column_at((w + ivec2(floor(jit))) >> ivec2(4));
+					halo = near == AIR ? halo : vein(near);
+				}
 			}
 			int tone = rock_tone(b, w, halo ? 0.55 : 1.0);
 			if (halo) {

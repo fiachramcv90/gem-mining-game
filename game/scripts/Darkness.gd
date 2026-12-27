@@ -114,6 +114,30 @@ func _process(delta: float) -> void:
 	mat.set_shader_parameter("lava_radius", glow_px * px_per_world)
 
 	_update_flares(mat, ct, px_per_world)
+	_share_lit_area(lava_points, glow_px)
+
+
+func _share_lit_area(lava_points: Array[Vector2], glow_px: float) -> void:
+	## Tell the terrain shaders which pixels this overlay fully covers, so
+	## they skip the work there. World px, a tile generous on every circle;
+	## purely a saving, the overlay alone decides what is seen (§6).
+	var tile_px := float(GameState.world.tile_px)
+	var at := player.global_position
+	var radius := GameState.lit_view_radius() * tile_px + tile_px
+	if GameState.world.darkness_max_alpha < 1.0:
+		radius = 1.0e6  # a see-through dark hides nothing
+	var reveals := PackedVector3Array()
+	for p in lava_points:
+		reveals.append(Vector3(p.x, p.y, glow_px + tile_px))
+	for f in _flares:
+		var pos: Vector2 = f["pos"]
+		reveals.append(Vector3(pos.x, pos.y, float(f["radius"]) + tile_px))
+	var count := reveals.size()
+	reveals.resize(MAX_LAVA_GLOWS + MAX_FLARES)
+	for mat in mine.terrain_materials:
+		mat.set_shader_parameter("lamp", Vector3(at.x, at.y, radius))
+		mat.set_shader_parameter("reveals", reveals)
+		mat.set_shader_parameter("reveal_count", count)
 
 
 static func turn_toward(current: Vector2, target: Vector2, rate: float, delta: float) -> Vector2:

@@ -11,8 +11,8 @@ extends RefCounted
 ## no extra TileMapLayers, no extra cells in the §12 window. Cost: SIZE²
 ## bytes, twice (CPU copy + texture), constant with depth.
 
-## Must be a power of two and wider than the resident window (5×5 chunks of
-## 32 tiles = 160). The shaders mask with SIZE - 1 (terrain.gdshaderinc).
+## Must be a power of two and wider than the resident window (4×4 chunks of
+## 32 tiles = 128 at most). The shaders mask with SIZE - 1 (terrain.gdshaderinc).
 const SIZE := 256
 const MASK := SIZE - 1
 ## "Nothing here" — never a real atlas column.

@@ -120,10 +120,11 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_tick_ghost_line(delta)
 	_tick_fuel_warning()
-	# The cluster and rail are in-run instruments: hidden while the title,
-	# hub, shop, log or run-lost screen owns the player (the rail's depth
-	# tag would otherwise sit on the hub panel).
+	# The cluster, rail and gear slots are in-run instruments: hidden while
+	# the title, hub, shop, log or run-lost screen owns the player (the
+	# title has no backdrop to cover them).
 	_readout.visible = is_idle()
+	_consumables_hud.visible = is_idle()
 
 
 func set_tool_runner(runner: ToolRunner) -> void:

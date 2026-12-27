@@ -98,8 +98,8 @@ func _ready() -> void:
 	_chips.scale_amount_min = 1.0
 	_chips.scale_amount_max = 1.6
 	add_child(_chips)
-	_rebuild_art()
-	Upgrades.upgrades_changed.connect(_rebuild_art)
+	rebuild_art()
+	Upgrades.upgrades_changed.connect(rebuild_art)
 
 
 func respawn() -> void:
@@ -487,6 +487,9 @@ func _draw_damage(bob: Vector2, t: float) -> void:
 	var frac := GameState.hull / maxf(1.0, float(Upgrades.hull_capacity()))
 	if frac >= 0.3:
 		return
+	var still := Settings.reduce_motion()
+	if still:
+		t = 0.0  # the smoke hangs in place, and nothing sparks
 	for i in range(3):
 		var rise := fposmod(t * 0.9 + i / 3.0, 1.0)
 		var drift := sin(t * 2.0 + i * 2.1) * 1.5
@@ -495,13 +498,14 @@ func _draw_damage(bob: Vector2, t: float) -> void:
 		draw_rect(
 			Rect2(at.floor(), Vector2(puff, puff)), Color(Palette.UI_TEXT_DIM, 0.9 - rise * 0.7)
 		)
-	if fposmod(t * 3.7, 1.0) < 0.18:
+	if not still and fposmod(t * 3.7, 1.0) < 0.18:
 		var side := 5.0 if fposmod(t, 2.0) < 1.0 else -6.0
 		draw_rect(Rect2(bob + Vector2(side, 1.0), Vector2.ONE), Palette.PRIZE_GLINT)
 
 
-func _rebuild_art() -> void:
-	## Upgrades show on the machine (RobotArt); rebuilt only when one lands.
+func rebuild_art() -> void:
+	## Upgrades show on the machine (RobotArt). Runs when one lands, and from
+	## Main after a load: loading sets the levels without a signal.
 	_body_side = ImageTexture.create_from_image(RobotArt.body_image(false, Upgrades.levels))
 	_body_front = ImageTexture.create_from_image(RobotArt.body_image(true, Upgrades.levels))
 	_bits.clear()

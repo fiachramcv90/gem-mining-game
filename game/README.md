@@ -32,10 +32,14 @@ come from one shader reading one small texture.
   30% hull. Hitbox unchanged.
 - **Title**: no backdrop. The live world shows behind it, at dusk, turning
   to day as you start.
-- **Reduce-motion** stops the terrain shaders' moving details.
-- **Tests**: 33 now. New: the map (wrapping, window size, dig updates), gem
-  silhouettes, every painted sprite on the 64-colour palette, upgrades
-  visibly changing the robot.
+- **Reduce-motion** stops the terrain shaders' moving details, the hull
+  smoke and sparks, and the dusk-to-day change (it just switches).
+- **Cost**: `Darkness.gd` tells the terrain shaders what it fully covers, so
+  they skip those pixels.
+- **Tests**: 35 now. New: the map after every way a tile can open, the
+  terrain shaders compiling, gem silhouettes, every painted sprite on the
+  64-colour palette, and the whole scene booted from a deep save (robot
+  upgrades, darkness behind the title, gear slots off the title).
 
 ## Session 9 — EP2 phases 3 + 4: light & HUD
 

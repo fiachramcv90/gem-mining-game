@@ -14,12 +14,33 @@ uniform float motion = 1.0;
 // Tile depths where Clay / Sandstone / Granite / Bedrock begin.
 uniform vec4 band_starts = vec4(40.0, 120.0, 260.0, 450.0);
 
+// What the darkness overlay leaves open (Darkness.gd), world px: the lit
+// disc (xy, radius) plus lava glows and flares. Unset = everything.
+uniform vec3 lamp = vec3(0.0, 0.0, 1.0e6);
+uniform int reveal_count = 0;
+uniform vec3 reveals[12];
+
 const int AIR = 255;
 const int WALL = 16;
 const int LAVA = 23;
 
 int column_at(ivec2 t) {
 	return int(texelFetch(tile_map, t & ivec2(255), 0).r * 255.0 + 0.5);
+}
+
+// True where the overlay is fully opaque: nothing drawn there can show.
+bool in_the_dark(vec2 p) {
+	vec2 q = p - lamp.xy;
+	if (dot(q, q) <= lamp.z * lamp.z) {
+		return false;
+	}
+	for (int i = 0; i < reveal_count; i++) {
+		q = p - reveals[i].xy;
+		if (dot(q, q) <= reveals[i].z * reveals[i].z) {
+			return false;
+		}
+	}
+	return true;
 }
 
 // Value noise with features about s world px across.
@@ -43,7 +64,12 @@ float ht(ivec2 c, uint salt) {
 // interlock over a few tiles instead of meeting on a ruled line.
 int band_at(ivec2 w) {
 	vec2 f = vec2(w);
-	float d = f.y / 16.0 + (vn(f, 21.0) - 0.5) * 6.0 + (vn(f + 53.0, 6.0) - 0.5) * 2.0;
+	float d = f.y / 16.0;
+	// The noise shifts a depth by 4 tiles at most: elsewhere it can't matter.
+	vec4 gap = abs(vec4(d) - band_starts);
+	if (min(min(gap.x, gap.y), min(gap.z, gap.w)) <= 4.0) {
+		d += (vn(f, 21.0) - 0.5) * 6.0 + (vn(f + 53.0, 6.0) - 0.5) * 2.0;
+	}
 	return int(d >= band_starts.x) + int(d >= band_starts.y)
 		+ int(d >= band_starts.z) + int(d >= band_starts.w);
 }

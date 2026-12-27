@@ -21,6 +21,9 @@ var player: Node2D
 var worldgen: Worldgen
 ## What the rock and backwall shaders read: one byte per resident tile.
 var terrain := TerrainMap.new(WALL_COLUMN)
+## Every material fed by share_terrain, so Darkness can tell them all which
+## pixels it covers anyway.
+var terrain_materials: Array[ShaderMaterial] = []
 
 var _source_id := -1
 ## chunk -> {tile -> code}: the resident window's tile codes (hardness/gem
@@ -50,6 +53,10 @@ var _noise := TerrainMap.noise_texture()
 
 
 func _ready() -> void:
+	# Digs, tools, cave-ins and new chunks all land in one upload, right
+	# before the frame that shows them is drawn. A signal, not _process: a
+	# gas burst can end the run and pause the tree in the frame it opens.
+	RenderingServer.frame_pre_draw.connect(terrain.flush)
 	rock.tile_set = _build_tile_set()
 	rock.material = _rock_material()
 	_apply_motion()
@@ -71,11 +78,6 @@ func warm_start() -> void:
 	for cc in _desired_chunks().keys():
 		if not _chunk_codes.has(cc):
 			_generate_chunk(cc)
-	terrain.flush()
-
-
-func _process(_delta: float) -> void:
-	# Digs, blasts, cave-ins and new chunks all land in one upload a frame.
 	terrain.flush()
 
 
@@ -481,6 +483,7 @@ func _rock_material() -> ShaderMaterial:
 func share_terrain(mat: ShaderMaterial) -> void:
 	## Hand a terrain.gdshaderinc shader its world data (rock and backwall
 	## read the same textures).
+	terrain_materials.append(mat)
 	mat.set_shader_parameter("tile_map", terrain.texture)
 	mat.set_shader_parameter("noise_tex", _noise)
 	mat.set_shader_parameter("decals", _decals)

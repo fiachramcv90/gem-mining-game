@@ -60,5 +60,7 @@ func _process(delta: float) -> void:
 	mat.set_shader_parameter("world_origin", ct.origin)
 	mat.set_shader_parameter("motion", 0.0 if Settings.reduce_motion() else 1.0)
 	var target := 1.0 if _hud == null or _hud.on_title() else 0.0
-	_dusk = move_toward(_dusk, target, delta / DAWN_SECS)
+	# Reduce-motion: the sky just changes, no dissolve or climbing sun.
+	var step := 1.0 if Settings.reduce_motion() else delta / DAWN_SECS
+	_dusk = move_toward(_dusk, target, step)
 	mat.set_shader_parameter("dusk", _dusk)

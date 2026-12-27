@@ -18,6 +18,8 @@ phone**:
   the whole screen. Turn on the debug overlay (5 taps, top-left of the
   title) and watch FPS while falling fast, and in Bedrock near lava. If it
   drops, say on which iPhone: the motes, decor and lava flow can go first.
+  On a computer with no graphics card a frame costs about 1.7× what it did
+  before this build; that says little about a phone, so please check.
 - **Dug or solid?** Is every tunnel obvious at a glance, in every band,
   Bedrock most of all?
 - **Vein halo**: does the darker ring still read as "something in here"?
