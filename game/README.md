@@ -4,7 +4,44 @@ The real Godot 4.3+ project, built to
 [`wayfinder/assets/0014-final-spec.md`](../wayfinder/assets/0014-final-spec.md)
 (the binding spec) using the terms of [`CONTEXT.md`](../CONTEXT.md).
 
-## Vertical slice status (session 8 — EP2 phases 0 + 1: eyes & feel)
+## Vertical slice status (session 9 — EP2 phases 3 + 4: light & HUD)
+
+The first two looks from the Claude Design mockups ("Gem Miner new look"),
+all in code: no new sprites, no economy, worldgen or save changes.
+
+- **Plum, dithered darkness** (`shaders/darkness.gdshader`): the dark is
+  the palette's deepest swatch (`Palette.DARK_TINT`), never black, and the
+  soft edge is a 4×4 ordered dither pinned to world pixels
+  (`WorldgenConfig.darkness_dither_steps` 4). Beyond the radius every pixel
+  is still opaque, so tells stay hidden.
+- **Headlamp cone**: looks only, never reach. Inside the lit disc, the
+  half behind you dims a little (`headlamp_rear_dim` 0.25, from
+  `headlamp_rear_from` 0.5 of the radius outward) and the facing cone
+  (`headlamp_half_angle_deg` 34) stays full bright. Nothing past the lit
+  radius is ever revealed, so spec §6 and the brace rule are untouched. The
+  beam eases toward `Player.facing` at `headlamp_turn_rate` (9/s). Set the
+  rear dim to 0 for the old disc.
+- **Tunnel backwall** (`scripts/Backwall.gd`, `shaders/backwall.gdshader`):
+  dug-out air is a cool indigo wall with chisel marks, generated per world
+  pixel on one full-screen quad behind the world: no tile layer, no
+  texture. Replaces the engine's grey.
+- **Instrument cluster** (`scripts/ui/Readout.gd`): one plate top-left
+  with a segmented fuel gauge and the gold **home line** (the climb-home
+  fuel from this depth, the §9 round-trip estimate), the banked money, five
+  hull plates, and one gem-coloured pip per cargo slot (fits all five cargo
+  tiers, up to 75 slots). The §9 pulse is unchanged.
+- **Depth rail** down the right edge, under the gear slots: the bands to
+  scale in their mid tones, a gold depth tag and the band name.
+- **Plates behind all text**: the milestone banner, ghost hints, the gear
+  lines and the refusal line sit on plates; the sell float has an outline.
+- **Pixel font**: Pixelify Sans (SIL OFL, `fonts/OFL.txt`) is the project
+  font. Panels and buttons lost their rounded corners to match.
+- **Tests**: 27 now. New: headlamp easing, home line, fuel segments, hull
+  plates, pip grid for every cargo tier, depth rail and bands, money text, and a check that every non-ASCII
+  character in a UI string is one Pixelify Sans has (it has no arrows or
+  stars, so the shop arrow is now `»`).
+
+## Session 8 — EP2 phases 0 + 1: eyes & feel
 
 First steps of the December 2026 review's glow-up plan. Nothing here touches
 art, economy, worldgen or the save schema version — this is controls,

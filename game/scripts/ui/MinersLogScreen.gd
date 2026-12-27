@@ -399,7 +399,7 @@ func _refresh_global() -> void:
 		child.queue_free()
 	# The player's own row is always pinned + highlighted, even off-board.
 	var you := _metric_value(Leaderboard.best_haul, Leaderboard.total_banked())
-	_board_list.add_child(_board_row("★ %s (you)" % Leaderboard.nickname, you, true))
+	_board_list.add_child(_board_row("» %s (you)" % Leaderboard.nickname, you, true))
 	for r: Dictionary in Leaderboard.global_rows:
 		if str(r.get("nickname", "")) == Leaderboard.nickname:
 			continue

@@ -7,6 +7,61 @@ log the spec's §17 playtesting plan feeds — NOT a decision document: where
 an item touches a closed decision, the decision stays closed and the entry
 says so.
 
+## 2026-12-19 — session-9 build (EP2 phases 3 + 4: light & HUD)
+
+### Owner decisions recorded
+
+Fixed stick **kept** (signed off: "worked quite well"); story **The Deep
+Crew** chosen; AI-generated art allowed as a starting point, finished in
+Pixelorama. Full record:
+[`wayfinder/enhancement-pack-2/01-owner-decisions.md`](../wayfinder/enhancement-pack-2/01-owner-decisions.md).
+
+### Judge by thumb — light and HUD, all first drafts
+
+Checked here by tests and rendered screenshots, not yet on a phone:
+
+- **Headlamp cone** (`headlamp_rear_dim` 0.25): it only shapes the light
+  inside the lit disc (behind you dims a little) and never shows more of the
+  dark. Does the swing with your facing feel natural, or busy? Behind you,
+  the outer half of the disc is dimmed with a light dither (about 1 pixel
+  in 4); tells there still show, but if they feel harder to spot, set
+  `headlamp_rear_dim` to 0 for the plain disc.
+  (`headlamp_turn_rate` 9.) If you'd like the beam to really see further
+  ahead, that's a gameplay change to the darkness rule: say so and it gets
+  its own spec note.
+- **Dither edge** (`darkness_dither_steps` 4): does the stepped edge read as
+  pixel art, or as noise when moving fast? 3 is chunkier; 0 is the old
+  smooth edge.
+- **Backwall**: can you tell dug tunnel from solid rock at a glance in
+  every band?
+- **Home line**: without a label, does the gold line on the fuel gauge read
+  as "fuel to get home"? Does it line up with when the pulse starts?
+- **Depth rail**: useful, or clutter on the right edge?
+- **Font**: is 11–12 px Pixelify readable on the phone?
+
+### The memory reading — quick runbook
+
+Take it on this build (the backwall is one shader quad, no tile layers,
+so it shouldn't move the numbers). It gates EP2 phase 2 (world art).
+
+1. On the iPhone, open the game in Safari (say whether it's the browser
+   tab or the home-screen app).
+2. On the title screen, tap the top-left corner 5 times quickly: the
+   debug overlay appears. Don't tap anywhere else first.
+3. Screenshot the overlay at each checkpoint:
+   - surface, fresh launch;
+   - around 300 m (granite), while digging;
+   - around 600 m (bedrock), near lava if you can (skip if you can't
+     reach it yet);
+   - after 20+ minutes of play across several runs;
+   - after switching to another app for a minute and coming back;
+   - after rotating the phone a few times.
+4. Send the screenshots plus the iPhone model and iOS version. The numbers
+   that matter are WASM heap and peak, chunks (should stay ~25), FPS, and
+   whether a "context lost" line ever appears.
+
+The full protocol (what each number means) is the session-7 entry below.
+
 ## 2026-12-18 — session-8 build (EP2 phases 0 + 1: eyes & feel)
 
 ### Judge by thumb — new feel knobs, all first drafts
@@ -40,8 +95,8 @@ Verified here by headless tests plus rendered screenshots
 
 ### Still standing — the §16 iPhone memory reading
 
-Must be taken before EP2 phase 2 adds tile layers (backwall + edges). The
-protocol is in the session-7 entry below.
+Must be taken before EP2 phase 2 adds tile layers (edges). Quick runbook
+in the session-9 entry above; full protocol in the session-7 entry below.
 
 ## 2026-07-17 — session-7 build (instrumentation & hardening)
 
