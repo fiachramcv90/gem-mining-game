@@ -6,6 +6,9 @@ extends Node
 ##
 ##   godot --headless --path game res://tests/TestRunner.tscn
 ##
+## The scene's script is StoryTests.gd, which extends this one, so both files'
+## tests run together.
+##
 ## Runs as a scene (not `-s`) so the project's autoloads exist, which the
 ## save-migration and settings tests need. Excluded from the web export
 ## (export_presets.cfg exclude_filter). CI runs it in the build job.
@@ -42,7 +45,7 @@ func _ready() -> void:
 	var clean := SaveManager.build_envelope()
 	for n in names:
 		_current = n
-		call(n)
+		await call(n)  # most are plain functions; a few wait for a frame
 		_tidy(clean)
 	if FileAccess.file_exists(TEST_SAVE):
 		DirAccess.remove_absolute(TEST_SAVE)
@@ -263,7 +266,7 @@ func test_migrate_v1_to_current() -> void:
 	_check_eq(int(out.get("save_version", 0)), SaveManager.SAVE_VERSION, "reaches current")
 	_check_eq(out.get("world_seed"), 1234, "seed untouched")
 	_check_eq(out.get("wallet"), 50, "wallet untouched")
-	for k in ["stats", "milestones", "nudges", "settings", "consumables"]:
+	for k in ["stats", "milestones", "nudges", "settings", "consumables", "story"]:
 		_check(out.get(k) is Dictionary, "%s added" % k)
 	_check(out.has("run"), "run key present")
 	_check_eq(out.get("best_haul"), 0, "best_haul starts at 0")
@@ -626,6 +629,8 @@ func test_painted_sprites_stay_on_the_palette() -> void:
 		RobotArt.bit_image(4, 0),
 		OutpostArt.bake().get_image(),
 		TileArt.falling_rock_texture(3).get_image(),
+		StoryArt.wren().get_image(),
+		StoryArt.page().get_image(),
 	]
 	var stray := {}
 	for i in range(images.size()):

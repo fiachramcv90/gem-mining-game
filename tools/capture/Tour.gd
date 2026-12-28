@@ -31,9 +31,15 @@ var _route := [
 	[18.9, "_lava"],
 	[19.0, "_to_prize"],
 	[20.4, "_prize"],
-	[20.5, "_to_home"],
-	[21.7, "_home"],
-	[21.9, "_finish"],
+	[20.5, "_to_page"],
+	[21.6, "_page"],
+	[21.7, "_page_found"],
+	[25.4, "_wren"],
+	[25.5, "_to_home"],
+	[26.7, "_home"],
+	[26.8, "_to_log"],
+	[27.2, "_log"],
+	[27.3, "_finish"],
 ]
 var _next := 0
 var _t0 := -1
@@ -194,6 +200,45 @@ func _to_prize() -> void:
 
 func _prize() -> void:
 	_snap("prize_maxed_robot")
+
+
+func _to_page() -> void:
+	# Beside a buried page, with a few already found for the Log.
+	for id in [1, 2, 4]:
+		Story.found[id] = true
+		Story.read[id] = true
+	for id: String in StoryText.LINES:
+		Story.heard[id] = id != "page_8"
+	Story.heard.erase("page_8")
+	Story._queue.clear()
+	_hud._banner_queue.clear()
+	MinersLog.stats["deepest_depth"] = 300
+	var tile: Vector2i = Story.page_tiles[8]
+	_visit(tile + Vector2i(-3, 0))
+	_main.mine.blast(tile + Vector2i(-3, 0), 1, 1, 2)
+
+
+func _page() -> void:
+	_snap("page_in_rock")
+
+
+func _page_found() -> void:
+	var tile: Vector2i = Story.page_tiles[8]
+	_main.mine.blast(tile, 0, 0, 0)
+	_visit(tile)
+
+
+func _wren() -> void:
+	_snap("wren")
+
+
+func _to_log() -> void:
+	_hud.open_hub()
+	_hud._open_log()
+
+
+func _log() -> void:
+	_snap("log_pages")
 
 
 func _to_home() -> void:

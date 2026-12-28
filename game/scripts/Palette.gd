@@ -164,6 +164,12 @@ const CRATE := Color8(0x96, 0x6C, 0x6C)
 const CRATE_DARK := Color8(0x4C, 0x3E, 0x24)
 const CRATE_LIGHT := Color8(0xAB, 0x94, 0x7A)
 
+## The Deep Crew: paper, Wren's jacket (and the radio's rim), her face.
+const PAPER := Color8(0xC7, 0xDC, 0xD0)
+const RADIO_BLUE := Color8(0x4D, 0x65, 0xB4)
+const SKIN_SHADE := Color8(0xFC, 0xA7, 0x90)
+const SKIN_BLUSH := Color8(0xF6, 0x81, 0x81)
+
 ## UI roles (hub / shop / log typography, feedback #4).
 const UI_PANEL_BG := Color8(0x2E, 0x22, 0x2F)
 const UI_PANEL_BORDER := Color8(0x62, 0x55, 0x65)

@@ -41,6 +41,11 @@ shards to find; journal pages that fill the Miner's Log; one set-piece room
 per band; the Heart at 700 m, then New Game+. It lands in EP2 phase 5, after
 the world art and light, and gets its own spec pass before any code.
 
+**Outline approved 2026-12-27:** [`03-story-outline.md`](03-story-outline.md),
+with its three recommendations: the fifth shard is inside the digger, shards
+can't be sold, and after the ending the mine stays open with an optional
+Second Shift. Step 1's spec: [`04-voice-and-pages.md`](04-voice-and-pages.md).
+
 ## 4. World art: rolled out in one pass (2026-12-27)
 
 **Was:** a Topsoil + Clay look-dev slice for approval first, gated on the

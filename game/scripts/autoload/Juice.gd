@@ -194,6 +194,13 @@ func gem_beat(pos: Vector2, tier: int) -> void:
 	vibrate(config.vibrate_gem_ms)
 
 
+func page_beat(pos: Vector2) -> void:
+	## A page picked up: paper-coloured flecks, no shake. A quiet find.
+	burst(pos, Palette.PAPER, 6)
+	vibrate(config.vibrate_milestone_ms)
+	Sfx.play("page")
+
+
 func _on_hazard_survived(kind: String, amount: float) -> void:
 	## Hazard hit, hull holds: red flash + shake sized by the spike. Lava
 	## ticks small and often (5 per 0.2 s) — they get the small beat, never

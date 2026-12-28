@@ -168,6 +168,7 @@ func _generate_chunk(cc: Vector2i) -> void:
 		rock.set_cell(tile, _source_id, atlas)
 		columns[(tile.y - origin.y) * cs + tile.x - origin.x] = atlas.x
 	_chunk_codes[cc] = codes
+	_spawn_pages(cc)
 	terrain.put_block(origin, cs, columns)
 
 
@@ -443,6 +444,26 @@ func _spawn_pickup(cc: Vector2i, tile: Vector2i, tier: int) -> void:
 	pickup.tile = tile
 	var px := worldgen.config.tile_px
 	pickup.position = Vector2(tile) * px + Vector2(px, px) * 0.5
+	_add_pickup(cc, pickup)
+
+
+func _spawn_pages(cc: Vector2i) -> void:
+	## The crew's pages, laid over the rock or left in the open tunnel. Never
+	## capped: there are fourteen in the whole mine.
+	for id: int in Story.page_tiles:
+		var tile: Vector2i = Story.page_tiles[id]
+		if GameState.chunk_of(tile) != cc or Story.found.has(id):
+			continue
+		var pickup := PagePickup.new()
+		pickup.id = id
+		pickup.tile = tile
+		pickup.mine = self
+		pickup.position = world_center(tile)
+		_add_pickup(cc, pickup)
+
+
+func _add_pickup(cc: Vector2i, pickup: Node2D) -> void:
+	## Freed with its chunk.
 	pickups_root.add_child(pickup)
 	if not _chunk_pickups.has(cc):
 		_chunk_pickups[cc] = []

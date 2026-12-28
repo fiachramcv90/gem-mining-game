@@ -15,7 +15,7 @@ signal import_succeeded
 signal import_failed(reason: String)
 
 const SAVE_PATH := "user://save.dat"
-const SAVE_VERSION := 5
+const SAVE_VERSION := 6
 const EXPORT_FILENAME := "gem-miner-save.dat"
 const IMPORT_INPUT_ID := "gem-miner-import"
 
@@ -131,6 +131,7 @@ func build_envelope() -> Dictionary:
 		"device_id": Leaderboard.device_id,  # EP1-02 durable identity anchor
 		"nickname": Leaderboard.nickname,  # EP1-02 display label
 		"consumables": Loadout.build_state(),  # EP1 loadout: unlocks/stock/slots
+		"story": Story.build_state(),  # EP2 (save_version 6): pages, lines heard
 		"meta":
 		{
 			"saved_at": int(Time.get_unix_time_from_system()),
@@ -187,6 +188,7 @@ func apply_envelope(env: Dictionary) -> void:
 	Settings.load_state(_dict_in(env, "settings"))
 	Leaderboard.load_state(env)  # EP1 flat fields: best_haul/device_id/nickname
 	Loadout.load_state(_dict_in(env, "consumables"))  # EP1 loadout state
+	Story.load_state(_dict_in(env, "story"))
 	GameState.cargo.clear()
 	GameState.top_up()
 	GameState.set_depth(0)
@@ -301,6 +303,8 @@ func _migrate(env: Dictionary) -> Dictionary:
 				env = _migrate_3_to_4(env)
 			4:
 				env = _migrate_4_to_5(env)
+			5:
+				env = _migrate_5_to_6(env)
 			_:
 				return {}
 	return env
@@ -360,6 +364,15 @@ func _migrate_4_to_5(env: Dictionary) -> Dictionary:
 	if not (env.get("consumables") is Dictionary):
 		env["consumables"] = {"unlocked": {}, "stock": {}, "loadout": []}
 	env["save_version"] = 5
+	return env
+
+
+func _migrate_5_to_6(env: Dictionary) -> Dictionary:
+	## v5 -> v6 (EP2 phase 5): The Deep Crew. Key only ADDED; an old mine
+	## starts the story from the first line, wherever its digger has been.
+	if not (env.get("story") is Dictionary):
+		env["story"] = {}
+	env["save_version"] = 6
 	return env
 
 
@@ -447,6 +460,7 @@ func _connect_snapshot_triggers() -> void:
 	GameState.run_lost.connect(_on_run_lost)
 	GameState.depth_changed.connect(_on_depth_changed)
 	Upgrades.upgrades_changed.connect(save_now)
+	Story.page_found.connect(func(_id: int) -> void: save_now())
 
 
 func _on_cargo_sold(_value: int) -> void:

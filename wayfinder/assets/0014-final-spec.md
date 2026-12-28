@@ -526,6 +526,8 @@ planned additions under the same `save_version` migration:
 
 > **⟲ EP1 amendment ([#40](https://github.com/fiachramcv90/gem-mining-game/issues/40)):** the leaderboard adds `best_haul`, `device_id`, `nickname` under **one `save_version` bump** (v4 → v5 in the built game), and three onboarding flags that ride in the **existing `nudges` dict** (self-healing, no extra migration). `total_banked` needs no field — it *is* `stats.money_banked`. See the [EP1 spec](../enhancement-pack-1/assets/12-ep1-final-spec.md).
 
+> **⟲ EP2 amendment:** v5 → v6 adds `story` (pages found, pages read, lines heard, lines waiting). See [Deep Crew step 1](../enhancement-pack-2/04-voice-and-pages.md).
+
 - **Deltas:** per touched 32×32 chunk, a **128-byte dug bitmask** (1 bit per
   tile) + a sparse collected-gem coord list. Dug ≠ collected (full-hold gems
   stay in the ground — 0003), so both sets persist independently. A
@@ -652,6 +654,7 @@ testers trivial.
   account; the web build proves the game first).
 - **Multiplayer.**
 - **Story / NPCs** — depth comes from the upgrade curve, not narrative.
+  (Reopened by EP2: [The Deep Crew](../enhancement-pack-2/03-story-outline.md).)
 - **More than ~8 gem types at launch** (shipping 6: T1–T5 + prize).
 
 ---
