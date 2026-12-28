@@ -16,6 +16,17 @@ const TRIES := 96
 const SLOTS: Array[int] = [3, 3, 3, 3, 2]
 const SALT := 0x57524E21
 
+## Clear space inside a room, in tiles: about one phone screen wide.
+const ROOM_SIZE := Vector2i(9, 5)
+## Band -> the depths its room may lie between. The seam stops well short of
+## the floor, where the Heart will be.
+const ROOM_DEPTHS := {1: [60, 100], 2: [150, 235], 3: [290, 425], 4: [590, 665]}
+## Columns from the centre line to the room's middle.
+const ROOM_REACH: Array[int] = [9, 18]
+const ROOM_TRIES := 400
+## A cave may already open into the walls or roof this much; never the floor.
+const ROOM_HOLES := 3
+
 
 static func page_tiles(gen: Worldgen) -> Dictionary:
 	## Page id -> tile. Each band is cut into one slice per page, so pages
@@ -67,3 +78,69 @@ static func _is_good(gen: Worldgen, tile: Vector2i) -> bool:
 			if kind in [Worldgen.Kind.LAVA, Worldgen.Kind.GAS, Worldgen.Kind.UNSTABLE]:
 				return false
 	return true
+
+
+# --- the crew's rooms (step 2) --------------------------------------------------
+
+
+static func room_boxes(gen: Worldgen, pages: Dictionary) -> Dictionary:
+	## Band -> the clear inside of its room, in tiles. As frozen as the pages:
+	## moving one would leave a hole in a mine someone is playing.
+	var out := {}
+	for band: int in ROOM_DEPTHS:
+		var kinds := {}
+		var top: int = ROOM_DEPTHS[band][0]
+		var rows: int = ROOM_DEPTHS[band][1] - ROOM_SIZE.y - top + 1
+		var box := Rect2i()
+		for attempt in range(ROOM_TRIES):
+			var h := _hash(100 + band, attempt, gen.world_seed ^ SALT)
+			var x: int = ROOM_REACH[0] + (h >> 1) % (ROOM_REACH[1] - ROOM_REACH[0] + 1)
+			x = x if h & 1 else -x
+			box = Rect2i(Vector2i(x - ROOM_SIZE.x / 2, top + (h >> 9) % rows), ROOM_SIZE)
+			if _room_fits(gen, box, pages, kinds):
+				break
+		out[band] = box
+	return out
+
+
+static func _room_fits(gen: Worldgen, box: Rect2i, pages: Dictionary, kinds: Dictionary) -> bool:
+	## No gem to lose, no lava at the walls, a floor to stand on, and no page
+	## in or against it.
+	for tile: Vector2i in pages.values():
+		if box.grow(2).has_point(tile):
+			return false
+	var holes := 0
+	var around := box.grow(1)
+	for y in range(around.position.y, around.end.y):
+		for x in range(around.position.x, around.end.x):
+			var tile := Vector2i(x, y)
+			if not kinds.has(tile):
+				kinds[tile] = Worldgen.kind_of(gen.tile_code(tile))
+			var kind: int = kinds[tile]
+			var inside := box.has_point(tile)
+			if kind == Worldgen.Kind.LAVA or kind == Worldgen.Kind.PRIZE:
+				return false
+			if inside and kind == Worldgen.Kind.GEM:
+				return false
+			if kind == Worldgen.Kind.AIR and not inside:
+				holes += 1
+				if y == box.end.y or holes > ROOM_HOLES:
+					return false
+	return true
+
+
+static func carve(cells: Dictionary, box: Rect2i, chunk: Rect2i) -> void:
+	## Open a room in one chunk's freshly generated tiles, and take the gas and
+	## cracked rock out of its walls. Never touches a gem.
+	var part := box.grow(1).intersection(chunk)
+	for y in range(part.position.y, part.end.y):
+		for x in range(part.position.x, part.end.x):
+			var tile := Vector2i(x, y)
+			var code: int = cells.get(tile, 0)
+			var kind := Worldgen.kind_of(code)
+			if kind in [Worldgen.Kind.AIR, Worldgen.Kind.GEM, Worldgen.Kind.PRIZE]:
+				continue
+			if box.has_point(tile):
+				cells.erase(tile)
+			elif kind in [Worldgen.Kind.GAS, Worldgen.Kind.UNSTABLE]:
+				cells[tile] = Worldgen.make_code(Worldgen.Kind.ROCK, Worldgen.aux_of(code))

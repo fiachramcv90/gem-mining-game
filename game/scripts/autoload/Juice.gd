@@ -201,6 +201,20 @@ func page_beat(pos: Vector2) -> void:
 	Sfx.play("page")
 
 
+func lamp_beat(pos: Vector2) -> void:
+	## A crew room's lamp catches.
+	burst(pos, Palette.WARM, 10)
+	Sfx.play("lamp")
+
+
+func shard_beat(pos: Vector2) -> void:
+	## A piece of the Heartstone: the biggest find there is, and a soft one.
+	burst(pos, Palette.HEART_LIGHT, 16)
+	flash(Palette.HEART, 0.18)
+	vibrate(config.vibrate_milestone_ms)
+	Sfx.play("shard")
+
+
 func _on_hazard_survived(kind: String, amount: float) -> void:
 	## Hazard hit, hull holds: red flash + shake sized by the spike. Lava
 	## ticks small and often (5 per 0.2 s) — they get the small beat, never

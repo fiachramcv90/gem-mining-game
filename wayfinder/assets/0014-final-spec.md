@@ -277,6 +277,8 @@ Four tickets touch darkness; the reconciled whole, stated once:
 > **prize gem's glint** (`prize_glint_radius`, the glimpsed-prize hook) and
 > **lava's glow** (`lava_glow_radius`, fairness).
 
+> **⟲ EP2 amendment:** a crew room's lamp, once the digger has been inside and lit it, opens the dark over that room for good. An unlit room shows nothing. See [Deep Crew step 2](../enhancement-pack-2/05-rooms-and-shards.md).
+
 ## 7. Art & audio direction — [0008](../tickets/0008-art-audio.md)
 
 *Full detail: [direction note](0008-art-audio.md) ·
@@ -526,7 +528,7 @@ planned additions under the same `save_version` migration:
 
 > **⟲ EP1 amendment ([#40](https://github.com/fiachramcv90/gem-mining-game/issues/40)):** the leaderboard adds `best_haul`, `device_id`, `nickname` under **one `save_version` bump** (v4 → v5 in the built game), and three onboarding flags that ride in the **existing `nudges` dict** (self-healing, no extra migration). `total_banked` needs no field — it *is* `stats.money_banked`. See the [EP1 spec](../enhancement-pack-1/assets/12-ep1-final-spec.md).
 
-> **⟲ EP2 amendment:** v5 → v6 adds `story` (pages found, pages read, lines heard, lines waiting). See [Deep Crew step 1](../enhancement-pack-2/04-voice-and-pages.md).
+> **⟲ EP2 amendment:** v5 → v6 adds `story` (pages found, pages read, rooms lit, shards taken, lines heard, lines waiting). See Deep Crew [step 1](../enhancement-pack-2/04-voice-and-pages.md) and [step 2](../enhancement-pack-2/05-rooms-and-shards.md).
 
 - **Deltas:** per touched 32×32 chunk, a **128-byte dug bitmask** (1 bit per
   tile) + a sparse collected-gem coord list. Dug ≠ collected (full-hold gems

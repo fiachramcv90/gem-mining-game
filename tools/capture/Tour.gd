@@ -31,15 +31,25 @@ var _route := [
 	[18.9, "_lava"],
 	[19.0, "_to_prize"],
 	[20.4, "_prize"],
-	[20.5, "_to_page"],
-	[21.6, "_page"],
-	[21.7, "_page_found"],
-	[25.4, "_wren"],
-	[25.5, "_to_home"],
-	[26.7, "_home"],
-	[26.8, "_to_log"],
-	[27.2, "_log"],
-	[27.3, "_finish"],
+	[20.5, "_to_camp"],
+	[22.6, "_camp"],
+	[22.7, "_to_pump"],
+	[24.8, "_pump"],
+	[24.9, "_to_lift"],
+	[27.0, "_lift"],
+	[27.1, "_to_seam"],
+	[29.2, "_seam"],
+	[29.3, "_to_seam_outside"],
+	[30.8, "_seam_outside"],
+	[30.9, "_to_page"],
+	[32.0, "_page"],
+	[32.1, "_page_found"],
+	[35.8, "_wren"],
+	[35.9, "_to_home"],
+	[37.1, "_home"],
+	[37.2, "_to_log"],
+	[37.6, "_log"],
+	[37.7, "_finish"],
 ]
 var _next := 0
 var _t0 := -1
@@ -200,6 +210,64 @@ func _to_prize() -> void:
 
 func _prize() -> void:
 	_snap("prize_maxed_robot")
+
+
+func _to_room(band: int, dx: int) -> void:
+	# Just inside, on the floor, with nothing waiting to be said but the room.
+	Story._queue.clear()
+	_hud._banner_queue.clear()
+	var box: Rect2i = Story.room_boxes[band]
+	_visit(Vector2i(box.position.x + dx, box.end.y - 1))
+
+
+func _to_camp() -> void:
+	_hold("")
+	Upgrades.levels["light"] = 0
+	Story.heard["band_1"] = true
+	Story.heard["room_2"] = true
+	MinersLog.stats["deepest_depth"] = 300
+	_to_room(1, 3)
+
+
+func _camp() -> void:
+	_snap("room_camp")
+
+
+func _to_pump() -> void:
+	_to_room(2, 5)
+
+
+func _pump() -> void:
+	_snap("room_pump")
+
+
+func _to_lift() -> void:
+	Story.heard["at_3"] = true
+	_to_room(3, 4)
+
+
+func _lift() -> void:
+	_snap("room_lift")
+
+
+func _to_seam() -> void:
+	_to_room(4, 3)
+
+
+func _seam() -> void:
+	_snap("room_seam")
+
+
+func _to_seam_outside() -> void:
+	Story.take_shard(1)
+	var box: Rect2i = Story.room_boxes[4]
+	var at := Vector2i(box.position.x + 1, box.position.y - 5)
+	_visit(at)
+	_main.mine.blast(at, 1, 1, 1)
+
+
+func _seam_outside() -> void:
+	_snap("room_lit_from_outside")
 
 
 func _to_page() -> void:

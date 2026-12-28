@@ -80,6 +80,77 @@ const PAGE_KEY := {
 	"b": Palette.CRATE_LIGHT,
 }
 
+## A piece of the Heartstone, one shape per room.
+const SHARDS := {
+	1:
+	[
+		"....kk......",
+		"...kLLk.....",
+		"..kLwLhk....",
+		"..kLwLhhk...",
+		".kLLLLhhk...",
+		".kLLLhhhdk..",
+		".kLLhhhhdk..",
+		"..kLhhhddk..",
+		"..kLhhddk...",
+		"...khhdk....",
+		"....kdk.....",
+		".....k......",
+	],
+	2:
+	[
+		".....kkk....",
+		"...kkLLhk...",
+		"..kLLwLhhk..",
+		".kLLwLLhhdk.",
+		".kLLLLhhhdk.",
+		".kLLLhhhddk.",
+		"..kLhhhhdk..",
+		"..kLhhhdk...",
+		"...khhddk...",
+		"....khdk....",
+		"....kkk.....",
+		"............",
+	],
+	3:
+	[
+		"..kk........",
+		".kLLkkk.....",
+		".kLwLLhkk...",
+		"..kLwLhhhk..",
+		"..kLLLhhhdk.",
+		"...kLLhhhdk.",
+		"...kLhhhdk..",
+		"....khhhdk..",
+		"....khhdk...",
+		".....kddk...",
+		".....kkk....",
+		"............",
+	],
+	4:
+	[
+		"......kk....",
+		".....kLhk...",
+		"....kLwhk...",
+		"...kLwLhhk..",
+		"..kLLLLhhk..",
+		".kLwLLhhhdk.",
+		".kLLLhhhhdk.",
+		".kLLhhhhddk.",
+		"..khhhhddk..",
+		"...kkhddk...",
+		".....kkk....",
+		"............",
+	],
+}
+const SHARD_KEY := {
+	"k": Palette.HEART_DARK,
+	"L": Palette.HEART_LIGHT,
+	"w": Color.WHITE,
+	"h": Palette.HEART,
+	"d": Palette.HEART_DEEP,
+}
+
 static var _cache := {}
 
 
@@ -89,6 +160,10 @@ static func wren() -> ImageTexture:
 
 static func page() -> ImageTexture:
 	return _texture("page", PAGE, PAGE_KEY)
+
+
+static func shard(band: int) -> ImageTexture:
+	return _texture("shard_%d" % band, SHARDS[band], SHARD_KEY)
 
 
 static func _texture(name: String, rows: Array, key: Dictionary) -> ImageTexture:

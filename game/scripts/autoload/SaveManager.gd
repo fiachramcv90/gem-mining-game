@@ -131,7 +131,7 @@ func build_envelope() -> Dictionary:
 		"device_id": Leaderboard.device_id,  # EP1-02 durable identity anchor
 		"nickname": Leaderboard.nickname,  # EP1-02 display label
 		"consumables": Loadout.build_state(),  # EP1 loadout: unlocks/stock/slots
-		"story": Story.build_state(),  # EP2 (save_version 6): pages, lines heard
+		"story": Story.build_state(),  # EP2 (save_version 6): pages, rooms, shards, lines
 		"meta":
 		{
 			"saved_at": int(Time.get_unix_time_from_system()),
@@ -461,6 +461,8 @@ func _connect_snapshot_triggers() -> void:
 	GameState.depth_changed.connect(_on_depth_changed)
 	Upgrades.upgrades_changed.connect(save_now)
 	Story.page_found.connect(func(_id: int) -> void: save_now())
+	Story.room_entered.connect(func(_band: int) -> void: save_now())
+	Story.shard_found.connect(func(_band: int) -> void: save_now())
 
 
 func _on_cargo_sold(_value: int) -> void:

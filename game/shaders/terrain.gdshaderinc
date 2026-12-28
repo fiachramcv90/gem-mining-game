@@ -15,10 +15,10 @@ uniform float motion = 1.0;
 uniform vec4 band_starts = vec4(40.0, 120.0, 260.0, 450.0);
 
 // What the darkness overlay leaves open (Darkness.gd), world px: the lit
-// disc (xy, radius) plus lava glows and flares. Unset = everything.
+// disc (xy, radius) plus lava glows, flares and a lit room. Unset = everything.
 uniform vec3 lamp = vec3(0.0, 0.0, 1.0e6);
 uniform int reveal_count = 0;
-uniform vec3 reveals[12];
+uniform vec3 reveals[13];
 
 const int AIR = 255;
 const int WALL = 16;

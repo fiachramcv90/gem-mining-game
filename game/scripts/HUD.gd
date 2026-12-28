@@ -125,6 +125,7 @@ func _ready() -> void:
 	GameState.tile_dug.connect(_on_first_dig)
 	MinersLog.milestone_earned.connect(_on_milestone_earned)
 	Story.page_found.connect(_on_page_found)
+	Story.shard_found.connect(_on_shard_found)
 	GameState.hazard_survived.connect(
 		func(_kind: String, _amount: float) -> void: _last_hit_msec = Time.get_ticks_msec()
 	)
@@ -441,6 +442,11 @@ func _radio_clear() -> bool:
 
 func _on_page_found(id: int) -> void:
 	_banner_queue.append("PAGE FOUND. It's in %s's writing." % StoryText.page(id)["by"])
+	_play_next_banner()
+
+
+func _on_shard_found(_band: int) -> void:
+	_banner_queue.append("SHARD FOUND. %d of %d." % [Story.shard_count(), StoryText.ROOMS.size()])
 	_play_next_banner()
 
 

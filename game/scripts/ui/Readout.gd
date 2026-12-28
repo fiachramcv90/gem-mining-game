@@ -318,6 +318,18 @@ func _paper_marks(frame: Rect2, bottom: int) -> void:
 				)
 
 
+func _room_marks(frame: Rect2, bottom: int) -> void:
+	## The crew's rooms: a small pink stone, over the paper.
+	for mark in Story.room_marks():
+		var r := paper_mark_rect(mark, frame, bottom, true)
+		for i in range(5):
+			var row := Rect2(r.position + Vector2(4 - i, i), Vector2(i * 2 + 1, 9 - i * 2))
+			draw_rect(row, Palette.HEART_DARK, true)
+		for i in range(4):
+			var row := Rect2(r.position + Vector2(4 - i, i + 1), Vector2(i * 2 + 1, 7 - i * 2))
+			draw_rect(row, Palette.HEART if i < 3 else Palette.HEART_LIGHT, true)
+
+
 func _depth_rail() -> void:
 	var world := GameState.world
 	var edges := world.band_edges
@@ -342,6 +354,7 @@ func _depth_rail() -> void:
 			)
 
 	_paper_marks(frame, bottom)
+	_room_marks(frame, bottom)
 
 	var depth := maxi(GameState.depth, 0)
 	var my := col.position.y + col.size.y * rail_frac(depth, bottom)

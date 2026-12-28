@@ -23,6 +23,8 @@ extends ColorRect
 const MAX_GLINTS := 4
 const MAX_LAVA_GLOWS := 8
 const MAX_FLARES := 4
+## How far a room's lamp spills into the rock around it, in tiles.
+const ROOM_SPILL := 2.5
 
 var player: Player
 var mine: Mine
@@ -114,6 +116,7 @@ func _process(delta: float) -> void:
 	mat.set_shader_parameter("lava_radius", glow_px * px_per_world)
 
 	_update_flares(mat, ct, px_per_world)
+	_update_room(mat, ct, px_per_world)
 	_share_lit_area(lava_points, glow_px)
 
 
@@ -132,8 +135,12 @@ func _share_lit_area(lava_points: Array[Vector2], glow_px: float) -> void:
 	for f in _flares:
 		var pos: Vector2 = f["pos"]
 		reveals.append(Vector3(pos.x, pos.y, float(f["radius"]) + tile_px))
+	var room := mine.lit_room()
+	if room != null:
+		var around := CrewRoom.SIZE.length() * 0.5 + (ROOM_SPILL + 1.0) * tile_px
+		reveals.append(Vector3(room.centre().x, room.centre().y, around))
 	var count := reveals.size()
-	reveals.resize(MAX_LAVA_GLOWS + MAX_FLARES)
+	reveals.resize(MAX_LAVA_GLOWS + MAX_FLARES + 1)
 	for mat in mine.terrain_materials:
 		mat.set_shader_parameter("lamp", Vector3(at.x, at.y, radius))
 		mat.set_shader_parameter("reveals", reveals)
@@ -164,6 +171,18 @@ func add_flare(world_pos: Vector2, radius_tiles: float, duration: float) -> void
 	_flares.append(
 		{"pos": world_pos, "radius": radius_tiles * tile_px, "born": now, "dies": now + duration}
 	)
+
+
+func _update_room(mat: ShaderMaterial, ct: Transform2D, px_per_world: float) -> void:
+	## A crew room's lamp opens the dark over that room and no further. It only
+	## ever lights because the digger got there, so it gives nothing away (§6).
+	var room := mine.lit_room()
+	mat.set_shader_parameter("room_light", 0.0 if room == null else room.light)
+	if room != null:
+		mat.set_shader_parameter("room_pos", ct * room.centre())
+		mat.set_shader_parameter("room_half", CrewRoom.SIZE * 0.5 * px_per_world)
+		var spill := ROOM_SPILL * GameState.world.tile_px * px_per_world
+		mat.set_shader_parameter("room_spill", spill)
 
 
 func _update_flares(mat: ShaderMaterial, ct: Transform2D, px_per_world: float) -> void:

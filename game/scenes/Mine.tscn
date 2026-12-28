@@ -5,6 +5,8 @@
 [node name="Mine" type="Node2D"]
 script = ExtResource("1_mine")
 
+[node name="Rooms" type="Node2D" parent="."]
+
 [node name="Rock" type="TileMapLayer" parent="."]
 
 [node name="Pickups" type="Node2D" parent="."]

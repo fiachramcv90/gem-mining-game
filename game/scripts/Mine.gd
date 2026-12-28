@@ -50,6 +50,8 @@ var _noise := TerrainMap.noise_texture()
 
 @onready var rock: TileMapLayer = $Rock
 @onready var pickups_root: Node2D = $Pickups
+## The crew's rooms: behind the rock, in front of the backwall.
+@onready var rooms_root: Node2D = $Rooms
 
 
 func _ready() -> void:
@@ -143,6 +145,8 @@ func _generate_chunk(cc: Vector2i) -> void:
 	# The same chunk as the shaders see it: one column byte per tile.
 	var cs := worldgen.config.chunk_size
 	var origin := cc * cs
+	for band: int in Story.room_boxes:
+		StoryPlaces.carve(cells, Story.room_boxes[band], Rect2i(origin, Vector2i(cs, cs)))
 	var columns := PackedByteArray()
 	columns.resize(cs * cs)
 	columns.fill(TerrainMap.AIR)
@@ -169,6 +173,7 @@ func _generate_chunk(cc: Vector2i) -> void:
 		columns[(tile.y - origin.y) * cs + tile.x - origin.x] = atlas.x
 	_chunk_codes[cc] = codes
 	_spawn_pages(cc)
+	_spawn_rooms(cc)
 	terrain.put_block(origin, cs, columns)
 
 
@@ -462,9 +467,35 @@ func _spawn_pages(cc: Vector2i) -> void:
 		_add_pickup(cc, pickup)
 
 
-func _add_pickup(cc: Vector2i, pickup: Node2D) -> void:
+func _spawn_rooms(cc: Vector2i) -> void:
+	## A room's furniture comes and goes with the chunk its middle is in: the
+	## resident margin is wider than half a room.
+	for band: int in Story.room_boxes:
+		var box: Rect2i = Story.room_boxes[band]
+		if GameState.chunk_of(box.get_center()) == cc:
+			var room := CrewRoom.new()
+			room.band = band
+			room.mine = self
+			room.position = Vector2(box.position) * float(worldgen.config.tile_px)
+			_add_pickup(cc, room, rooms_root)
+
+
+func lit_room() -> CrewRoom:
+	## The nearest resident room whose lamp is lit, for Darkness: rooms are too
+	## far apart for two to share a screen.
+	var best: CrewRoom = null
+	for room: CrewRoom in rooms_root.get_children():
+		if room.light <= 0.0 or room.is_queued_for_deletion():
+			continue
+		var d := absf(room.centre().y - player.global_position.y)
+		if best == null or d < absf(best.centre().y - player.global_position.y):
+			best = room
+	return best
+
+
+func _add_pickup(cc: Vector2i, pickup: Node2D, root := pickups_root) -> void:
 	## Freed with its chunk.
-	pickups_root.add_child(pickup)
+	root.add_child(pickup)
 	if not _chunk_pickups.has(cc):
 		_chunk_pickups[cc] = []
 	_chunk_pickups[cc].append(pickup)

@@ -1,6 +1,6 @@
 class_name StoryText
 ## Every word of The Deep Crew that is in the game so far (EP2 phase 5,
-## step 1). The story itself: wayfinder/enhancement-pack-2/03-story-outline.md.
+## steps 1 and 2). The story itself: wayfinder/enhancement-pack-2/03-story-outline.md.
 ##
 ## Page ids are the save's keys, so they never change meaning. Pages can be
 ## found in any order within a band: each has to make sense on its own.
@@ -195,7 +195,30 @@ const LINES := {
 	"page_13": "I know that joke. It isn't even funny.",
 	"page_14": "Nine ways. Of course Juno tried nine.",
 	"all_pages": "That's every page on my scanner. Thank you.",
+	# The rooms: how deep and which side, then what she says as you get there.
+	"room_1": "Their camp's at %d m, %s.",
+	"room_2": "The pump room's at %d m, %s.",
+	"room_3": "I've got iron at %d m, %s.",
+	"room_4": "Something warm at %d m, %s.",
+	"at_1": "That's their stove. Sol burned everything on it.",
+	"at_2": "Forty years off, and that water's still moving.",
+	"at_3": "That's Pike's lift. Give me a minute.",
+	"call": "I lied to you. They did call.",
+	"call_late": "I tell everyone they never called. They did.",
+	"gate": "Hale said shut the gate. So I shut it.",
+	"sol": "Sol was still on the line.",
+	"at_4": "You can still see where they cut it.",
+	"shard_1": "It's humming? ...So are you.",
+	"shard_2": "Two. Birdie would have named them by now.",
+	"shard_3": "Three. I know that colour.",
+	"shard_4": "Four. That's all they cut.",
+	"five": "Five pieces. You've found four.",
+	"fifth": "I built you around the other one.",
 }
+
+## What she calls each room as you draw level with it.
+const ROOMS := {1: "The camp", 2: "The pump room", 3: "That iron", 4: "That warm spot"}
+const NEAR_ROOM := "%s. Off to your %s."
 
 ## Said when you're about level with a page: once a run, never saved.
 const NEAR := "Paper, off to your %s."

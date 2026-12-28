@@ -8,6 +8,10 @@ const PINNED_PAGES := (
 	+ "7: (-9, 144), 8: (12, 185), 9: (-9, 226), 10: (9, 285), 11: (-7, 340), "
 	+ "12: (-16, 402), 13: (9, 463), 14: (7, 593) }"
 )
+const PINNED_ROOMS := (
+	"{ 1: [P: (6, 67), S: (9, 5)], 2: [P: (-14, 174), S: (9, 5)], "
+	+ "3: [P: (-17, 316), S: (9, 5)], 4: [P: (-22, 605), S: (9, 5)] }"
+)
 
 
 func test_one_tile_matches_its_whole_chunk() -> void:
@@ -72,8 +76,11 @@ func test_story_text_fits_and_is_complete() -> void:
 	for band in range(1, 5):
 		_check(StoryText.LINES.has("band_%d" % band), "Wren has a line for band %d" % band)
 	for id: String in StoryText.LINES:
-		_check(StoryText.LINES[id].length() <= 56, "%s fits the banner" % id)
-		_check(RadioBanner.hold_secs(StoryText.LINES[id]) <= 4.5, "%s does not outstay" % id)
+		var line: String = StoryText.LINES[id]
+		if id.begins_with("room_"):
+			line = line % [888, "off to your right"]
+		_check(line.length() <= 56, "%s fits the banner" % id)
+		_check(RadioBanner.hold_secs(line) <= 4.5, "%s does not outstay" % id)
 
 
 func test_story_saves_and_loads_defensively() -> void:
@@ -458,3 +465,306 @@ func test_a_lost_run_starts_the_next_one_clean() -> void:
 	_check(Story.has_line(), "level with it again")
 	GameState.apply_hazard_damage(9999.0, GameState.HAZARD_GAS)
 	_check(not Story.has_line(), "and gone at once")
+
+
+# --- the rooms and their shards (step 2) ------------------------------------------
+
+
+func test_rooms_fit_every_mine_and_cost_it_nothing() -> void:
+	var hazards := [Worldgen.Kind.GAS, Worldgen.Kind.UNSTABLE, Worldgen.Kind.LAVA]
+	var gems := [Worldgen.Kind.GEM, Worldgen.Kind.PRIZE]
+	var edges := GameState.world.band_edges
+	var bad := {}
+	for i in range(1, 61):
+		var gen := Worldgen.new(GameState.world, GameState.hazards, i * 7919)
+		var pages := StoryPlaces.page_tiles(gen)
+		var boxes := StoryPlaces.room_boxes(gen, pages)
+		_check_eq(boxes.keys(), [1, 2, 3, 4], "a room in every band but the first")
+		for band: int in boxes:
+			var box: Rect2i = boxes[band]
+			if box.position.y < edges[band] + 8 or box.end.y > edges[band + 1] - 8:
+				bad["not plainly in its band"] = i
+			if absi(box.get_center().x) < 9 or absi(box.get_center().x) > 18:
+				bad["too near or too far"] = i
+			for tile: Vector2i in pages.values():
+				if box.grow(1).has_point(tile):
+					bad["a page in the way"] = i
+			var area := box.grow(1)
+			var cells := {}
+			for y in range(area.position.y - 1, area.end.y + 1):
+				for x in range(area.position.x - 1, area.end.x + 1):
+					var code := gen.tile_code(Vector2i(x, y))
+					if Worldgen.kind_of(code) != Worldgen.Kind.AIR:
+						cells[Vector2i(x, y)] = code
+			var was := cells.duplicate()
+			StoryPlaces.carve(cells, box, area.grow(1))
+			for y in range(area.position.y - 1, area.end.y + 1):
+				for x in range(area.position.x - 1, area.end.x + 1):
+					var tile := Vector2i(x, y)
+					var before := Worldgen.kind_of(was.get(tile, 0))
+					var after := Worldgen.kind_of(cells.get(tile, 0))
+					if before in gems and was[tile] != cells.get(tile, 0):
+						bad["a gem lost"] = i
+					if box.has_point(tile):
+						if after != Worldgen.Kind.AIR:
+							bad["not clear inside"] = i
+					elif area.has_point(tile):
+						if after in hazards:
+							bad["a hazard in the walls"] = i
+						if y == box.end.y and x >= box.position.x and x < box.end.x:
+							if after == Worldgen.Kind.AIR:
+								bad["a hole in the floor"] = i
+						if (before == Worldgen.Kind.AIR) != (after == Worldgen.Kind.AIR):
+							bad["a wall opened or shut"] = i
+					elif was.get(tile, 0) != cells.get(tile, 0):
+						bad["changed rock it should not"] = i
+	_check_eq(bad, {}, "what went wrong, and in which mine")
+	# If a mine ever offered no clean spot, a gem in the way would stay put.
+	var gem := {Vector2i(2, 2): Worldgen.make_code(Worldgen.Kind.GEM, 3)}
+	StoryPlaces.carve(gem, Rect2i(0, 0, 9, 5), Rect2i(0, 0, 32, 32))
+	_check_eq(gem.size(), 1, "a gem is never carved away")
+	# Pinned, like the pages: moving a room breaks a mine someone is playing.
+	var pinned := Worldgen.new(GameState.world, GameState.hazards, 1234)
+	var spots := StoryPlaces.room_boxes(pinned, StoryPlaces.page_tiles(pinned))
+	_check_eq(str(spots), PINNED_ROOMS, "mine 1234's rooms")
+
+
+func test_a_room_is_there_whichever_chunks_it_spans() -> void:
+	var main := _boot_deep_save()
+	var mine := main.get_node("Mine") as Mine
+	var cs := GameState.world.chunk_size
+	for band: int in Story.room_boxes:
+		var box: Rect2i = Story.room_boxes[band]
+		var chunks := {}
+		for corner: Vector2i in [
+			box.position, box.end - Vector2i.ONE, Vector2i(box.end.x - 1, box.position.y)
+		]:
+			chunks[GameState.chunk_of(corner)] = true
+		chunks[GameState.chunk_of(Vector2i(box.position.x, box.end.y - 1))] = true
+		for chunk: Vector2i in chunks:
+			if mine._chunk_codes.has(chunk):
+				mine._free_chunk(chunk)
+			mine._generate_chunk(chunk)
+		var solid := 0
+		for y in range(box.position.y, box.end.y):
+			for x in range(box.position.x, box.end.x):
+				solid += int(mine.is_solid(Vector2i(x, y)))
+				solid += int(mine.rock.get_cell_source_id(Vector2i(x, y)) != -1)
+		_check_eq(solid, 0, "room %d is open (chunks of %d)" % [band, cs])
+		_check(_room_in(mine, band) != null, "room %d has its furniture" % band)
+		for chunk: Vector2i in chunks:
+			mine._free_chunk(chunk)
+		_check(_room_in(mine, band) == null, "room %d goes with its chunk" % band)
+
+
+func _room_in(mine: Mine, band: int) -> CrewRoom:
+	for room: CrewRoom in mine.rooms_root.get_children():
+		if room.band == band and not room.is_queued_for_deletion():
+			return room
+	return null
+
+
+func _put_in_room(main: Node, band: int) -> CrewRoom:
+	## The room resident, the digger far from it, nothing said or found.
+	var mine := main.get_node("Mine") as Mine
+	Story.load_state({})
+	var chunk := GameState.chunk_of(Story.room_boxes[band].get_center())
+	if mine._chunk_codes.has(chunk):
+		mine._free_chunk(chunk)
+	mine._generate_chunk(chunk)
+	return _room_in(mine, band)
+
+
+func test_a_lamp_lights_only_when_you_get_there() -> void:
+	var main := _boot_deep_save()
+	var mine := main.get_node("Mine") as Mine
+	var player := main.get_node("Player") as Player
+	var dark := main.get_node("DarknessLayer/Darkness") as DarknessOverlay
+	var mat := dark.material as ShaderMaterial
+	var room := _put_in_room(main, 1)
+	# Just outside, against the wall: it must give nothing away (spec §6).
+	player.global_position = room.to_global(Vector2(-6.0, 40.0))
+	room._physics_process(0.016)
+	room._process(5.0)
+	dark._process(0.016)
+	_check(mine.lit_room() == null, "dark until you're in")
+	_check_eq(mat.get_shader_parameter("room_light"), 0.0, "and the dark stays shut over it")
+	var cs := GameState.world.chunk_size
+	_check(cs > 0 and not Story.rooms.has(1), "not found from outside")
+	player.global_position = room.to_global(Vector2(20.0, 40.0))
+	room._physics_process(0.016)
+	room._process(0.1)
+	_check(room.light > 0.0 and room.light < 1.0, "it catches, rather than snapping on")
+	room._process(5.0)
+	dark._process(0.016)
+	_check(mine.lit_room() == room, "lit")
+	_check_eq(mat.get_shader_parameter("room_light"), 1.0, "the dark opens")
+	var ct := dark.get_viewport().get_canvas_transform()
+	var where: Vector2 = mat.get_shader_parameter("room_pos")
+	_check(where.is_equal_approx(ct * room.centre()), "over that room")
+	var shown: PackedVector3Array = mine.terrain_materials[0].get_shader_parameter("reveals")
+	var slots := DarknessOverlay.MAX_LAVA_GLOWS + DarknessOverlay.MAX_FLARES + 1
+	_check_eq(shown.size(), slots, "with a slot of its own")
+	var count: int = mine.terrain_materials[0].get_shader_parameter("reveal_count")
+	var covered := false
+	for i in range(count):
+		var gap := Vector2(shown[i].x, shown[i].y).distance_to(room.to_global(Vector2.ZERO))
+		covered = covered or gap + DarknessOverlay.ROOM_SPILL * 16.0 <= shown[i].z
+	_check(covered, "and the rock is drawn out to its corners")
+	# Nothing here saved by hand: it must still be lit tomorrow.
+	Story.load_state({})
+	SaveManager.load_game()
+	_check(Story.rooms.has(1), "saved as it lit")
+	var chunk := GameState.chunk_of(Story.room_boxes[1].get_center())
+	mine._free_chunk(chunk)
+	mine._generate_chunk(chunk)
+	_check_eq(_room_in(mine, 1).light, 1.0, "still lit when you come back")
+
+
+func test_a_shard_is_kept_and_costs_nothing() -> void:
+	var main := _boot_deep_save()
+	var mine := main.get_node("Mine") as Mine
+	var player := main.get_node("Player") as Player
+	var hud := main.get_node("HUD") as HUD
+	var room := _put_in_room(main, 4)
+	hud._banner_queue.clear()
+	hud._banner_playing = true
+	var before := [GameState.cargo.size(), Wallet.money]
+	player.global_position = room.to_global(RoomArt.SHARDS[4] + Vector2(-30.0, 0.0))
+	room._physics_process(0.016)
+	_check(not Story.shards.has(4), "not from across the room")
+	player.global_position = room.to_global(RoomArt.SHARDS[4])
+	room._physics_process(0.016)
+	room._physics_process(0.016)
+	_check(Story.shards.has(4), "touching it takes it")
+	_check_eq(hud._banner_queue, ["SHARD FOUND. 1 of 4."] as Array[String], "said once")
+	_check_eq([GameState.cargo.size(), Wallet.money], before, "no cargo slot, no money")
+	Story.load_state({})
+	SaveManager.load_game()
+	_check(Story.shards.has(4), "saved as it was taken")
+	GameState.lose_run("test")
+	_check(Story.shards.has(4), "a lost run keeps it")
+	_check(mine.lit_room() != null or Story.rooms.has(4), "and the lamp")
+	# Every shard can be reached without digging: clear air, inside its room.
+	for band: int in RoomArt.SHARDS:
+		var inside := Rect2(Vector2(8, 8), CrewRoom.SIZE - Vector2(16, 16))
+		_check(inside.has_point(RoomArt.SHARDS[band]), "shard %d is in reach" % band)
+
+
+func test_wren_gives_a_rooms_depth_and_side() -> void:
+	Story.load_state({"heard": ["descent", "scanner", "band_2"]})
+	Story.room_boxes = {2: Rect2i(-16, 180, 9, 5)}
+	Story.track(Vector2i(0, 125))
+	_check(Story.room_marks().is_empty(), "no mark before she says so")
+	Story.track(Vector2i(0, 182))
+	_check(not Story.has_line(), "and no hint about a room she hasn't mentioned")
+	Story.track(Vector2i(0, 125))
+	GameState.depth_changed.emit(125)
+	_check_eq(Story.next_line(), "The pump room's at 182 m, off to your left.", "where it is")
+	_check_eq(Story.room_marks(), [Vector2i(-1, 182)] as Array[Vector2i], "then the rail has it")
+	_check(not Story.has_line(), "once")
+	Story.track(Vector2i(0, 170))
+	_check(not Story.has_line(), "nothing from ten tiles above")
+	Story.track(Vector2i(0, 176))
+	_check_eq(Story.next_line(), "The pump room. Off to your left.", "level with it")
+	_check(not Story.has_line(), "once a run")
+	Story.track(Vector2i(0, 0))
+	Story.track(Vector2i(-30, 182))
+	_check_eq(Story.next_line(), "The pump room. Off to your right.", "again next run")
+	Story.track(Vector2i(0, 0))
+	Story.track(Vector2i(-12, 182))
+	_check(not Story.has_line(), "not when you're standing in it")
+	Story.take_shard(2)
+	Story._queue.clear()
+	Story.track(Vector2i(0, 182))
+	_check(not Story.has_line() and Story.room_marks().is_empty(), "done with once it's empty")
+	# Straight below, above, and heading home before she got to it.
+	var spots := [
+		[Vector2i(-12, 130), "straight down"],
+		[Vector2i(-12, 200), "right above"],
+		[Vector2i(-30, 130), "your right"],
+	]
+	for spot: Array in spots:
+		Story.load_state({"heard": ["descent", "scanner", "band_2"]})
+		Story.track(spot[0])
+		GameState.depth_changed.emit(spot[0].y)
+		_check(Story.next_line().contains(spot[1]), spot[1])
+	Story.load_state({"heard": ["descent", "scanner", "band_2"]})
+	GameState.depth_changed.emit(130)
+	GameState.depth_changed.emit(300)
+	_check(not Story._queue.has("room_2"), "not said from another band")
+	Story.load_state({"heard": ["descent", "scanner", "band_2"], "rooms": [2]})
+	GameState.depth_changed.emit(130)
+	_check(not Story.has_line(), "nor once you've been there")
+	_check_eq(Story.room_marks().size(), 1, "though its shard still shows on the rail")
+
+
+func test_the_confession_is_whole_and_makes_sense() -> void:
+	var said := func(ids: Array) -> Array:
+		return ids.map(func(id: String) -> String: return StoryText.LINES[id])
+	var hear := func() -> Array:
+		var out := []
+		while not Story._queue.is_empty():
+			out.append(Story.next_line())
+		return out
+	# She told you they never called, so now she can own up.
+	Story.load_state({"heard": ["band_1", "scanner"], "waiting": ["sold"]})
+	Story.page_tiles = {11: Vector2i(-9, 300)}
+	Story.track(Vector2i(0, 300))
+	Story.enter_room(3)
+	_hint_first(hear, said)
+	# Someone who dug past Clay before the radio existed never heard the lie.
+	Story.load_state({})
+	Story.enter_room(3)
+	_check_eq(hear.call(), said.call(["at_3", "call_late", "gate", "sol"]), "so it's told as news")
+	GameState.depth_changed.emit(60)
+	_check(not Story._queue.has("band_1"), "and she can't go back to the lie")
+	# Leaving half way, for home: the rest is still owed, and still said.
+	Story.load_state({"heard": ["band_1"]})
+	Story.enter_room(3)
+	Story.next_line()
+	Story.next_line()
+	GameState.depth_changed.emit(0)
+	Story.load_state(bytes_to_var(var_to_bytes(Story.build_state())))
+	_check_eq(hear.call(), said.call(["gate", "sol"]), "the rest, even after the tab closed")
+	# Leaving before it starts: all of it, in order, on the way back in.
+	Story.load_state({"heard": ["band_1"]})
+	Story.enter_room(3)
+	GameState.depth_changed.emit(200)
+	_check(not Story._queue.has("at_3"), "that's Pike's lift: not from up here")
+	Story._queue.erase("band_2")
+	Story.enter_room(3)
+	_check_eq(hear.call().slice(0, 4), said.call(["at_3", "call", "gate", "sol"]), "in order, once")
+
+
+func _hint_first(hear: Callable, said: Callable) -> void:
+	# A page is level with the lift: it may be pointed out, but not in between.
+	var heard: Array = hear.call()
+	heard.erase(StoryText.NEAR % "left")
+	_check_eq(heard, said.call(["at_3", "call", "gate", "sol", "sold"]), "ahead of small talk")
+	Story.load_state({"heard": ["band_1", "scanner", "at_3"]})
+	Story.enter_room(3)
+	var first: Array = [Story.next_line(), Story.next_line(), Story.next_line()]
+	_check_eq(first, said.call(["call", "gate", "sol"]), "never interrupted")
+	_check_eq(Story.next_line(), StoryText.NEAR % "left", "then the page")
+
+
+func test_the_fifth_shard_waits_for_junos_sum() -> void:
+	for page_first: bool in [true, false]:
+		Story.load_state({})
+		if page_first:
+			Story.find_page(14)
+		for band: int in [4, 2, 1, 3]:
+			_check(not Story._queue.has("five"), "not with %d shards" % Story.shard_count())
+			Story.take_shard(band)
+			Story.take_shard(band)
+			_check(Story._queue.has("shard_%d" % Story.shard_count()), "each is remarked on")
+		if not page_first:
+			_check(not Story._queue.has("fifth"), "not before Juno's page")
+			Story.find_page(14)
+		var at := Story._queue.find("five")
+		_check(at > Story._queue.find("page_14"), "after she has answered the page")
+		_check_eq(Story._queue.slice(at), ["five", "fifth"] as Array[String], "then the sum")
+	Story.load_state({"shards": [1, 9, "x"], "rooms": 4})
+	_check_eq(Story.shard_count(), 1, "junk in a save is not a shard")
+	_check(Story.rooms.is_empty(), "or a room")

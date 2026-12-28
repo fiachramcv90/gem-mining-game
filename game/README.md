@@ -4,7 +4,20 @@ The real Godot 4.3+ project, built to
 [`wayfinder/assets/0014-final-spec.md`](../wayfinder/assets/0014-final-spec.md)
 (the binding spec) using the terms of [`CONTEXT.md`](../CONTEXT.md).
 
-## Vertical slice status (session 11 — EP2 phase 5, step 1: Wren and the pages)
+## Vertical slice status (session 12 — EP2 phase 5, step 2: the crew's rooms)
+
+Four rooms, one per band from Clay down, each with a shard. Spec and rules:
+[`05-rooms-and-shards.md`](../wayfinder/enhancement-pack-2/05-rooms-and-shards.md).
+
+- **Placement**: `StoryPlaces.room_boxes`, from the seed. `Mine` lays each room
+  over its chunks with `StoryPlaces.carve`; `Worldgen` is unchanged.
+- **The room** (`CrewRoom`): lamp, water, shard. Its art is baked by
+  `scripts/story/RoomArt.gd`.
+- **Light**: `Darkness` opens the dark over the nearest lit room.
+- **State** (`Story`): `rooms` and `shards`, inside save version 6.
+- **Tests**: 60 now.
+
+## Session 11 — EP2 phase 5, step 1: Wren and the pages
 
 The Deep Crew begins. Spec and rules:
 [`04-voice-and-pages.md`](../wayfinder/enhancement-pack-2/04-voice-and-pages.md).
@@ -18,7 +31,7 @@ The Deep Crew begins. Spec and rules:
   paper marks on the depth rail in `Readout`.
 - **Art** (`scripts/story/StoryArt.gd`): code-drawn portrait and page.
 - **Save version 6**: adds `story`.
-- **Tests**: 53 now. The story's are in `tests/StoryTests.gd`; the same scene
+- **Tests**: 53 then. The story's are in `tests/StoryTests.gd`; the same scene
   runs both files.
 
 ## Session 10 — EP2 phase 2: the world
