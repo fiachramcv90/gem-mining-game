@@ -64,6 +64,13 @@ uniform vec2 flare_pos[4];
 uniform float flare_radius[4];
 uniform float flare_strength[4];
 
+// EP2: the lamp in one of the crew's rooms, once the digger has lit it. The
+// dark opens over the room's box and fades out across room_spill.
+uniform float room_light = 0.0;
+uniform vec2 room_pos = vec2(0.0);
+uniform vec2 room_half = vec2(0.0);
+uniform float room_spill = 1.0;
+
 const float BAYER[16] = {
 	0.0, 8.0, 2.0, 10.0,
 	12.0, 4.0, 14.0, 6.0,
@@ -125,6 +132,10 @@ void fragment() {
 		flare_reveal = max(flare_reveal, fr);
 	}
 	dark *= 1.0 - flare_reveal;
+	if (room_light > 0.0) {
+		float d = length(max(abs(p - room_pos) - room_half, vec2(0.0)));
+		dark *= 1.0 - (1.0 - smoothstep(0.0, room_spill, d)) * room_light;
+	}
 
 	// Quantise the edge to a few tones and dither them in world pixels: a
 	// pixel is either fully tinted or clear, never half-transparent, so

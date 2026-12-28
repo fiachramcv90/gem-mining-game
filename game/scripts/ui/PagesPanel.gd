@@ -22,7 +22,7 @@ func _init() -> void:
 	_intro = Label.new()
 	_intro.text = (
 		"The crew left pages in the rock. Paper marks on your depth rail show"
-		+ " how deep, and which side."
+		+ " how deep, and which side. Pink ones are their rooms."
 	)
 	_intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -43,6 +43,8 @@ func open() -> void:
 	for child in _list.get_children():
 		child.free()
 	_count.text = "%d of %d pages" % [Story.found_count(), StoryText.PAGES.size()]
+	if Story.shard_count() > 0:
+		_count.text += "  ·  %d of %d shards" % [Story.shard_count(), StoryText.ROOMS.size()]
 	_intro.visible = Story.found_count() == 0
 	var edges := GameState.world.band_edges
 	var band := -1

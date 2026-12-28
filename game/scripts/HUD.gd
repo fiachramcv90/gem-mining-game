@@ -125,6 +125,7 @@ func _ready() -> void:
 	GameState.tile_dug.connect(_on_first_dig)
 	MinersLog.milestone_earned.connect(_on_milestone_earned)
 	Story.page_found.connect(_on_page_found)
+	Story.shard_found.connect(_on_shard_found)
 	GameState.hazard_survived.connect(
 		func(_kind: String, _amount: float) -> void: _last_hit_msec = Time.get_ticks_msec()
 	)
@@ -408,7 +409,10 @@ func _on_milestone_earned(_id: String, line: String) -> void:
 func _play_next_banner() -> void:
 	if _banner_playing:
 		return
-	if not _banner_queue.is_empty():
+	# Wren gets to finish what she says at the lift; if it turns dangerous she
+	# goes quiet, and the banners carry on.
+	var hold := Story.mid_confession() and _radio_clear()
+	if not _banner_queue.is_empty() and not hold:
 		_banner.text = _banner_queue.pop_front()
 		_play_banner(_banner, BANNER_HOLD)
 	elif _radio_clear() and Story.has_line():
@@ -441,6 +445,11 @@ func _radio_clear() -> bool:
 
 func _on_page_found(id: int) -> void:
 	_banner_queue.append("PAGE FOUND. It's in %s's writing." % StoryText.page(id)["by"])
+	_play_next_banner()
+
+
+func _on_shard_found(_band: int) -> void:
+	_banner_queue.append("SHARD FOUND. %d of %d." % [Story.shard_count(), StoryText.ROOMS.size()])
 	_play_next_banner()
 
 

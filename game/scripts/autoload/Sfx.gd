@@ -149,6 +149,14 @@ func _build_samples() -> void:
 		_seq([_tone(0.12, [], 0.16, 22.0, 1.0), _tone(0.35, [440.0, 659.3], 0.35, 6.0)]),
 		ONE_SHOT_RATE
 	)
+	_samples["lamp"] = _wav(
+		_seq([_tone(0.18, [], 0.2, 14.0, 1.0), _tone(0.9, [220.0, 329.6, 440.0], 0.3, 3.0)]),
+		ONE_SHOT_RATE
+	)
+	_samples["shard"] = _wav(
+		_seq([_tone(0.16, [523.3], 0.3, 8.0), _tone(1.2, [659.3, 987.8, 1318.5], 0.32, 2.5)]),
+		ONE_SHOT_RATE
+	)
 	_samples["lost"] = _wav(_fall_sting(0.7), ONE_SHOT_RATE)
 	_samples["click"] = _wav(_tone(0.03, [2000.0], 0.3, 60.0, 0.3), ONE_SHOT_RATE)
 	# Loops: 3 depth-crossfaded ambient drones + the engine hum. Placeholder

@@ -1,7 +1,8 @@
 # The Deep Crew: story outline
 
 **Status: approved by the owner, 2026-12-27**, with all three recommendations
-at the end. Step 1 is built ([`04-voice-and-pages.md`](04-voice-and-pages.md)).
+at the end. Steps 1 and 2 are built: [`04-voice-and-pages.md`](04-voice-and-pages.md),
+[`05-rooms-and-shards.md`](05-rooms-and-shards.md).
 It builds on the pitch recorded in
 [`01-owner-decisions.md`](01-owner-decisions.md) §3; what changed from the
 pitch is listed near the end.
@@ -146,7 +147,8 @@ all. These carry the story:
 - **Story is never lost.** Pages and shards take no cargo space, and losing a
   run doesn't lose them.
 - **Story pays nothing.** No money or upgrades, like the badges.
-- **Hidden things stay fair.** Shards and pages show only in your light. The
+- **Hidden things stay fair.** Shards and pages show only in your
+  light, or a room lamp you've lit. The
   prize gem and lava keep the only glows that pierce the dark.
 - **You're never left searching blind.** Wren says which side of the shaft a
   room is on, and the depth rail then marks it. Unfound pages show in the

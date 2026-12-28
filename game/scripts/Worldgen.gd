@@ -148,6 +148,30 @@ func tile_code(tile: Vector2i) -> int:
 	return _code_at(tile.x, tile.y, gems, halos)
 
 
+func has_cave(tile: Vector2i) -> bool:
+	return _is_cave(tile.x, tile.y)
+
+
+func has_lava(tile: Vector2i) -> bool:
+	return _is_lava(tile.x, tile.y, band_index(tile.y))
+
+
+func gems_in(area: Rect2i, veins: Dictionary) -> Dictionary:
+	## Tile -> tier for every gem in area, without building a chunk. veins is
+	## the caller's cache of vein cells, for asking about one place many times.
+	var vc := config.vein_cell_size
+	var out := {}
+	for vy in range(fdiv(area.position.y - 2, vc), fdiv(area.end.y + 1, vc) + 1):
+		for vx in range(fdiv(area.position.x - 2, vc), fdiv(area.end.x + 1, vc) + 1):
+			var cell := Vector2i(vx, vy)
+			if not veins.has(cell):
+				veins[cell] = _vein_for_cell(vx, vy).get("gems", {})
+			for tile: Vector2i in veins[cell]:
+				if area.has_point(tile):
+					out[tile] = veins[cell][tile]
+	return out
+
+
 func _code_at(x: int, y: int, gems: Dictionary, halos: Dictionary) -> int:
 	var half := config.shaft_width / 2
 	if x < -half or x >= half or y >= config.designed_bottom_depth:

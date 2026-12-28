@@ -70,6 +70,8 @@ func _tidy(clean: Dictionary) -> void:
 	Juice._pool.clear()
 	SaveManager.apply_envelope(clean.duplicate(true))
 	Leaderboard.scores_dirty = false
+	Story.page_tiles = {}
+	Story.room_boxes = {}
 
 
 func _check(cond: bool, what: String) -> void:
@@ -502,7 +504,10 @@ func test_terrain_shaders_compile_and_match_the_code() -> void:
 		"const int LAVA = %d;" % Mine.LAVA_COLUMN,
 		"texelFetch(tile_map, t & ivec2(%d), 0)" % TerrainMap.MASK,
 		"texelFetch(noise_tex, w & ivec2(%d), 0)" % (TerrainMap.NOISE_SIZE - 1),
-		"uniform vec3 reveals[%d];" % (DarknessOverlay.MAX_LAVA_GLOWS + DarknessOverlay.MAX_FLARES),
+		(
+			"uniform vec3 reveals[%d];"
+			% (DarknessOverlay.MAX_LAVA_GLOWS + DarknessOverlay.MAX_FLARES + 1)
+		),
 	]:
 		_check(inc.contains(line), "terrain.gdshaderinc has: %s" % line)
 

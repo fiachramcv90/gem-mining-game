@@ -169,6 +169,18 @@ Not **cargo**: no slot, no value, kept on a **run lost**.
 The scrap of paper on the depth rail showing how deep an unfound **page** lies
 and which side of the digger it's on.
 
+## Room
+
+One of the four places **the Deep Crew** left behind: base camp, the pump room,
+the fallen lift and the seam. One per band from Clay down. Its **lamp** lights
+when the digger first gets inside and never goes out. Not a cave, which is empty
+and part of the generated rock.
+
+## Shard
+
+A piece of the **Heartstone**, one in each **room**. Found by touch, kept for
+good, never sold. Not a gem.
+
 ## Nudge
 
 A temporary, non-blocking prompt suggesting an action outside the game loop
