@@ -409,7 +409,10 @@ func _on_milestone_earned(_id: String, line: String) -> void:
 func _play_next_banner() -> void:
 	if _banner_playing:
 		return
-	if not _banner_queue.is_empty():
+	# Wren gets to finish what she says at the lift; if it turns dangerous she
+	# goes quiet, and the banners carry on.
+	var hold := Story.mid_confession() and _radio_clear()
+	if not _banner_queue.is_empty() and not hold:
 		_banner.text = _banner_queue.pop_front()
 		_play_banner(_banner, BANNER_HOLD)
 	elif _radio_clear() and Story.has_line():

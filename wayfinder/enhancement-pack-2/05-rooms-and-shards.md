@@ -14,9 +14,10 @@ Step 1's rules ([`04-voice-and-pages.md`](04-voice-and-pages.md)) still hold.
 
 - **Size:** 9 × 5 tiles clear inside, about one phone screen wide.
 - **Placement** (`StoryPlaces.room_boxes`) is a pure function of the seed,
-  9 to 18 tiles from the centre line. A spot must have no gem inside, no lava
-  or prize gem in or against it, a solid floor, and no page nearby. Frozen,
-  like the pages: a test pins one mine's rooms.
+  9 to 18 tiles from the centre line. A spot must have no gem inside, no prize
+  gem in or against it, a solid floor, no page nearby, and no lava within 6
+  tiles, because lava's glow shows through rock. Frozen, like the pages: a test
+  pins one mine's rooms.
 - **Laid over the mine** (`StoryPlaces.carve`) as each chunk is generated, so
   mines that already exist get theirs. It opens the inside and turns gas and
   cracked rock in the walls to plain rock. It never removes a gem or fills a
@@ -48,7 +49,7 @@ banner and the Log's PAGES tab count them.
   dropped if you leave the band first, and comes back with you.
 - **The confession**, at the lift: "I lied to you. They did call." / "Hale said
   shut the gate. So I shut it." / "Sol was still on the line." Nothing
-  interrupts it. If you leave part way, the rest is still said later.
+  interrupts it, banners and other rooms included, unless it turns dangerous. If you leave part way, the rest is still said later.
 - **If you never heard the lie** (saves already past Clay), she says "I tell
   everyone they never called. They did." instead, and never tells the lie
   afterwards.

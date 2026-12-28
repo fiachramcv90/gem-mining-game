@@ -15,7 +15,7 @@ Four rooms, one per band from Clay down, each with a shard. Spec and rules:
   `scripts/story/RoomArt.gd`.
 - **Light**: `Darkness` opens the dark over the nearest lit room.
 - **State** (`Story`): `rooms` and `shards`, inside save version 6.
-- **Tests**: 60 now.
+- **Tests**: 61 now.
 
 ## Session 11 — EP2 phase 5, step 1: Wren and the pages
 

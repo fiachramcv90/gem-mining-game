@@ -10,7 +10,7 @@ const PINNED_PAGES := (
 )
 const PINNED_ROOMS := (
 	"{ 1: [P: (6, 67), S: (9, 5)], 2: [P: (-14, 174), S: (9, 5)], "
-	+ "3: [P: (-17, 316), S: (9, 5)], 4: [P: (-22, 605), S: (9, 5)] }"
+	+ "3: [P: (-18, 326), S: (9, 5)], 4: [P: (-22, 605), S: (9, 5)] }"
 )
 
 
@@ -489,6 +489,14 @@ func test_rooms_fit_every_mine_and_cost_it_nothing() -> void:
 			for tile: Vector2i in pages.values():
 				if box.grow(1).has_point(tile):
 					bad["a page in the way"] = i
+			# Lava shines through rock: none may reach an unlit room (spec §6).
+			var glow := GameState.hazards.lava_glow_radius
+			for y in range(box.position.y - 9, box.end.y + 9):
+				for x in range(box.position.x - 9, box.end.x + 9):
+					var spot := Vector2(x + 0.5, y + 0.5)
+					var near := spot.clamp(Vector2(box.position), Vector2(box.end))
+					if spot.distance_to(near) < glow and gen.has_lava(Vector2i(x, y)):
+						bad["lit up by lava"] = i
 			var area := box.grow(1)
 			var cells := {}
 			for y in range(area.position.y - 1, area.end.y + 1):
@@ -523,6 +531,17 @@ func test_rooms_fit_every_mine_and_cost_it_nothing() -> void:
 	var gem := {Vector2i(2, 2): Worldgen.make_code(Worldgen.Kind.GEM, 3)}
 	StoryPlaces.carve(gem, Rect2i(0, 0, 9, 5), Rect2i(0, 0, 32, 32))
 	_check_eq(gem.size(), 1, "a gem is never carved away")
+	# Drowned in lava, a mine still gets a sound room, if not a dark one.
+	var hot := GameState.hazards.duplicate() as HazardConfig
+	hot.lava_encounter_rate = 0.3  # two and a half times the real one
+	var choked := 0
+	for i in range(1, 9):
+		var gen := Worldgen.new(GameState.world, hot, i * 7919)
+		var seam: Rect2i = StoryPlaces.room_boxes(gen, {})[4]
+		choked += int(StoryPlaces._lava_near(gen, seam, 6))
+		_check(not StoryPlaces._lava_near(gen, seam, 1), "hot mine %d: none at the walls" % i)
+		_check(StoryPlaces._room_fits(gen, seam, {}, {}), "hot mine %d: sound" % i)
+	_check(choked > 0, "and some really had no better spot")
 	# Pinned, like the pages: moving a room breaks a mine someone is playing.
 	var pinned := Worldgen.new(GameState.world, GameState.hazards, 1234)
 	var spots := StoryPlaces.room_boxes(pinned, StoryPlaces.page_tiles(pinned))
@@ -697,6 +716,12 @@ func test_wren_gives_a_rooms_depth_and_side() -> void:
 	GameState.depth_changed.emit(130)
 	_check(not Story.has_line(), "nor once you've been there")
 	_check_eq(Story.room_marks().size(), 1, "though its shard still shows on the rail")
+	Story.track(Vector2i(0, 182))
+	_check_eq(Story.next_line(), "The pump room. Off to your left.", "and is still pointed out")
+	# In before she has finished saying where it is.
+	Story.load_state({"heard": ["descent", "scanner", "band_2"], "waiting": ["room_2"]})
+	Story.enter_room(2)
+	_check_eq(Story._queue, ["at_2"] as Array[String], "no directions once you're there")
 
 
 func test_the_confession_is_whole_and_makes_sense() -> void:
@@ -727,6 +752,14 @@ func test_the_confession_is_whole_and_makes_sense() -> void:
 	GameState.depth_changed.emit(0)
 	Story.load_state(bytes_to_var(var_to_bytes(Story.build_state())))
 	_check_eq(hear.call(), said.call(["gate", "sol"]), "the rest, even after the tab closed")
+	# Another room, half way: she finishes first.
+	Story.load_state({"heard": ["band_1", "at_3", "call"]})
+	Story.enter_room(3)
+	Story.enter_room(1)
+	_check_eq(hear.call(), said.call(["gate", "sol", "at_1"]), "then the other room")
+	Story.load_state({"heard": ["band_1", "call"]})
+	Story.enter_room(3)
+	_check_eq(hear.call(), said.call(["gate", "sol"]), "no asking for a minute half way")
 	# Leaving before it starts: all of it, in order, on the way back in.
 	Story.load_state({"heard": ["band_1"]})
 	Story.enter_room(3)
@@ -735,6 +768,36 @@ func test_the_confession_is_whole_and_makes_sense() -> void:
 	Story._queue.erase("band_2")
 	Story.enter_room(3)
 	_check_eq(hear.call().slice(0, 4), said.call(["at_3", "call", "gate", "sol"]), "in order, once")
+
+
+func test_a_banner_waits_for_the_confession() -> void:
+	var main := _boot_deep_save()
+	var hud := main.get_node("HUD") as HUD
+	hud._title._start()
+	hud._last_hit_msec = -100000
+	Story.load_state({"heard": ["band_1", "at_3"], "rooms": [3]})
+	Story.page_tiles = {}
+	GameState.top_up()
+	hud._banner_queue.clear()
+	hud._banner_playing = false
+	Story.enter_room(3)
+	hud._play_next_banner()
+	_check(Story.heard.has("call"), "she starts")
+	Story.take_shard(3)  # a banner, while she is still talking
+	hud._on_banner_done()
+	_check(Story.heard.has("gate"), "she goes on")
+	hud._on_banner_done()
+	_check(Story.heard.has("sol"), "to the end")
+	_check_eq(hud._banner_queue.size(), 1, "with the shard's banner still waiting")
+	hud._on_banner_done()
+	_check(hud._banner_queue.is_empty(), "then it plays")
+	# Unless something is trying to kill you: then the banner needn't wait.
+	Story.load_state({"heard": ["band_1", "at_3", "call"]})
+	Story.enter_room(3)
+	hud._banner_queue.append("X")
+	hud._last_hit_msec = Time.get_ticks_msec()
+	hud._on_banner_done()
+	_check(hud._banner_queue.is_empty() and Story.mid_confession(), "she waits, it doesn't")
 
 
 func _hint_first(hear: Callable, said: Callable) -> void:

@@ -149,7 +149,10 @@ func enter_room(band: int) -> void:
 	## The digger is inside: its lamp lights, for good, and Wren sees it too.
 	# A line she never got to finish starts again on the way back in.
 	var lines: Array[String] = ["at_%d" % band]
+	_queue.erase("room_%d" % band)  # no directions to where you're standing
 	if band == 3:
+		if heard.has("call") or heard.has("call_late"):
+			lines.clear()  # she's past asking for a minute
 		# "I lied to you" only means something to someone she told.
 		lines.append("call" if heard.has("band_1") else "call_late")
 		lines.append_array(["gate", "sol"])
@@ -188,17 +191,21 @@ func room_marks() -> Array[Vector2i]:
 	## (or you walk in unannounced) until the shard is taken.
 	var out: Array[Vector2i] = []
 	for band: int in room_boxes:
-		if not shards.has(band) and (heard.has("room_%d" % band) or rooms.has(band)):
+		if not shards.has(band) and _is_marked(band):
 			var mid: Vector2i = room_boxes[band].get_center()
 			out.append(Vector2i(-1 if mid.x < _digger.x else 1, mid.y))
 	return out
+
+
+func _is_marked(band: int) -> bool:
+	return heard.has("room_%d" % band) or rooms.has(band)
 
 
 func _room_near() -> int:
 	## The room to point out as you draw level with it, or 0.
 	for band: int in room_boxes:
 		var box: Rect2i = room_boxes[band]
-		if shards.has(band) or _hinted.has(-band) or not heard.has("room_%d" % band):
+		if shards.has(band) or _hinted.has(-band) or not _is_marked(band):
 			continue
 		var level := _digger.y >= box.position.y - NEAR_AHEAD and _digger.y < box.end.y
 		if level and (_digger.x < box.position.x or _digger.x >= box.end.x):
@@ -245,17 +252,26 @@ func say(id: String) -> void:
 
 
 func _say_next(ids: Array[String]) -> void:
-	## Together and in order, ahead of everything already waiting.
+	## Together and in order, ahead of everything already waiting but the rest
+	## of what she started to say at the lift.
 	var fresh := ids.filter(_is_new)
 	_queue = _queue.filter(func(id: String) -> bool: return not fresh.has(id))
+	var at := 0
+	while at < _queue.size() and _queue[at] in CONFESSION:
+		at += 1
 	for i in range(fresh.size()):
-		_queue.insert(i, fresh[i])
+		_queue.insert(at + i, fresh[i])
 
 
 func _is_new(id: String) -> bool:
 	if id == "band_1" and (heard.has("call_late") or _queue.has("call_late")):
 		return false  # she has owned up: she can't go back to the old story
 	return StoryText.LINES.has(id) and not heard.has(id)
+
+
+func mid_confession() -> bool:
+	## Started, not finished: nothing else may take the banner.
+	return not _queue.is_empty() and _queue[0] in ["gate", "sol"]
 
 
 func _may_hint() -> bool:
