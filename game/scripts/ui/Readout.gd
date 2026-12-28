@@ -290,6 +290,34 @@ func _cargo_pips(pos: Vector2, slots: int, grid: Dictionary) -> void:
 			draw_rect(r.grow(-1.0), Palette.UI_BUTTON_BG, false, 2.0)
 
 
+static func paper_mark_rect(mark: Vector2i, frame: Rect2, bottom: int, nearest: bool) -> Rect2:
+	## One of Story.rail_marks on the rail: at its depth, on the half that is
+	## its side of the digger. Scraps, so close pages stay separate marks and
+	## don't pass for band lines; the nearest page is a whole sheet.
+	var col := frame.grow(-5.0)
+	var y := roundf(col.position.y + col.size.y * rail_frac(mark.y, bottom))
+	var size := Vector2(9.0, 9.0) if nearest else Vector2(6.0, 5.0)
+	var x := frame.position.x + 1.0 if mark.x < 0 else frame.end.x - 1.0 - size.x
+	return Rect2(Vector2(x, y - floorf(size.y * 0.5)), size)
+
+
+func _paper_marks(frame: Rect2, bottom: int) -> void:
+	var marks := Story.rail_marks()
+	marks.sort_custom(
+		func(a: Vector2i, b: Vector2i) -> bool:
+			return absi(a.y - GameState.depth) < absi(b.y - GameState.depth)
+	)
+	for i in range(marks.size()):
+		var r := paper_mark_rect(marks[i], frame, bottom, i == 0)
+		draw_rect(r, Palette.DARK_TINT, true)
+		draw_rect(r.grow(-1.0), Palette.PAPER, true)
+		if i == 0:
+			for line in [3.0, 5.0]:
+				draw_rect(
+					Rect2(r.position + Vector2(2.0, line), Vector2(5.0, 1.0)), Palette.UI_TEXT_DIM
+				)
+
+
 func _depth_rail() -> void:
 	var world := GameState.world
 	var edges := world.band_edges
@@ -313,15 +341,7 @@ func _depth_rail() -> void:
 				true
 			)
 
-	# The Deep Crew's pages: a scrap of paper at its depth, on the half of the
-	# rail that is its side of the digger.
-	for mark in Story.rail_marks():
-		var y := roundf(col.position.y + col.size.y * rail_frac(mark.y, bottom))
-		var x := frame.position.x + 1.0 if mark.x < 0 else frame.end.x - 10.0
-		draw_rect(Rect2(x, y - 4.0, 9.0, 9.0), Palette.DARK_TINT, true)
-		draw_rect(Rect2(x + 1.0, y - 3.0, 7.0, 7.0), Palette.PAPER, true)
-		draw_rect(Rect2(x + 2.0, y - 1.0, 5.0, 1.0), Palette.UI_TEXT_DIM, true)
-		draw_rect(Rect2(x + 2.0, y + 1.0, 4.0, 1.0), Palette.UI_TEXT_DIM, true)
+	_paper_marks(frame, bottom)
 
 	var depth := maxi(GameState.depth, 0)
 	var my := col.position.y + col.size.y * rail_frac(depth, bottom)

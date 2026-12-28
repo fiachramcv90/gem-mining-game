@@ -18,7 +18,8 @@ The Deep Crew begins. Spec and rules:
   paper marks on the depth rail in `Readout`.
 - **Art** (`scripts/story/StoryArt.gd`): code-drawn portrait and page.
 - **Save version 6**: adds `story`.
-- **Tests**: 45 now.
+- **Tests**: 52 now. The story's are in `tests/StoryTests.gd`; the same scene
+  runs both files.
 
 ## Session 10 — EP2 phase 2: the world
 

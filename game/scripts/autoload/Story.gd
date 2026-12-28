@@ -9,12 +9,12 @@ extends Node
 
 signal page_found(id: int)
 
-## Level with a page: within this many rows Wren says which side it's on...
-const NEAR_ROWS := 2
-## ...unless it is close enough to be on screen already.
-const NEAR_SEEN := 4
-## A "to your left" that waited longer than this is no longer true.
-const NEAR_TTL_MSEC := 3000
+## Wren says which side a page is on from this many rows above it to this
+## many below: early enough to act on while falling past...
+const NEAR_AHEAD := 6
+const NEAR_BEHIND := 2
+## ...unless it is this few columns off, and lit: then you can see it.
+const NEAR_SEEN := 4.0
 ## The scanner line waits until the first dig is under way.
 const SCANNER_DEPTH := 5
 
@@ -26,10 +26,11 @@ var read := {}
 ## Line id -> true, once it has actually been on screen.
 var heard := {}
 
-## Waiting lines, oldest first: {id, text, until} (until 0 = keeps).
-var _queue: Array[Dictionary] = []
+## Ids of the lines waiting to be said, oldest first.
+var _queue: Array[String] = []
 ## Pages already pointed out on this run.
 var _hinted := {}
+var _had_hoist := false
 var _digger := Vector2i.ZERO
 
 
@@ -68,6 +69,8 @@ func load_state(state: Dictionary) -> void:
 	# Found, but the tab closed before Wren answered.
 	for id: int in found:
 		say("page_%d" % id)
+	_say_if_all_found()
+	_had_hoist = Upgrades.hoist
 
 
 static func _set_of(list: Variant, type: int) -> Dictionary:
@@ -87,9 +90,13 @@ func find_page(id: int) -> void:
 		return
 	found[id] = true
 	say("page_%d" % id)
+	_say_if_all_found()
+	page_found.emit(id)
+
+
+func _say_if_all_found() -> void:
 	if found_count() == StoryText.PAGES.size():
 		say("all_pages")
-	page_found.emit(id)
 
 
 func found_count() -> int:
@@ -129,57 +136,56 @@ func track(tile: Vector2i) -> void:
 	_digger = tile
 	if tile.y <= 0:
 		_hinted.clear()
-		return
+
+
+func _page_near() -> int:
+	## The page worth pointing out from here, or 0. Asked at the moment Wren
+	## could speak, so the answer is never stale and never used up unheard.
+	if _digger.y <= 0:
+		return 0
+	var seen := minf(NEAR_SEEN, GameState.lit_view_radius())
 	for id: int in page_tiles:
-		if found.has(id) or _hinted.has(id):
+		var off: Vector2i = page_tiles[id] - _digger
+		if found.has(id) or _hinted.has(id) or absf(off.x) <= seen:
 			continue
-		var off: Vector2i = page_tiles[id] - tile
-		if absi(off.y) > NEAR_ROWS:
-			continue
-		_hinted[id] = true
-		if absi(off.x) > NEAR_SEEN:
-			(
-				_queue
-				. append(
-					{
-						"id": "",
-						"text": StoryText.NEAR % ("left" if off.x < 0 else "right"),
-						"until": Time.get_ticks_msec() + NEAR_TTL_MSEC,
-					}
-				)
-			)
+		if off.y >= -NEAR_BEHIND and off.y <= NEAR_AHEAD:
+			return id
+	return 0
 
 
 # --- Wren -----------------------------------------------------------------------
 
 
 func say(id: String) -> void:
-	if heard.has(id) or not StoryText.LINES.has(id):
-		return
-	for line in _queue:
-		if line["id"] == id:
-			return
-	_queue.append({"id": id, "text": StoryText.LINES[id], "until": 0})
+	if StoryText.LINES.has(id) and not heard.has(id) and not _queue.has(id):
+		_queue.append(id)
 
 
 func has_line() -> bool:
-	var now := Time.get_ticks_msec()
-	while not _queue.is_empty() and 0 < _queue[0]["until"] and _queue[0]["until"] < now:
-		_queue.pop_front()
-	return not _queue.is_empty()
+	return not _queue.is_empty() or _page_near() != 0
 
 
 func next_line() -> String:
-	## Take the next line to put on screen. Heard from here on.
-	if not has_line():
+	## Take the next line to put on screen. Heard from here on. A page going
+	## past comes first: everything else can wait.
+	var near := _page_near()
+	if near != 0:
+		_hinted[near] = true
+		return StoryText.NEAR % ("left" if page_tiles[near].x < _digger.x else "right")
+	if _queue.is_empty():
 		return ""
-	var line: Dictionary = _queue.pop_front()
-	if line["id"] != "":
-		heard[line["id"]] = true
-	return line["text"]
+	var id: String = _queue.pop_front()
+	heard[id] = true
+	return StoryText.LINES[id]
 
 
 func _on_depth_changed(depth: int) -> void:
+	# A line about a band is only true in it: drop one that waited too long.
+	# It was never heard, so it comes back next time.
+	var here := "band_%d" % Readout.band_index(depth, GameState.world.band_edges)
+	_queue = _queue.filter(
+		func(id: String) -> bool: return not id.begins_with("band_") or id == here
+	)
 	if depth == 0:
 		if unread_count() > 0:
 			say("log")
@@ -189,7 +195,7 @@ func _on_depth_changed(depth: int) -> void:
 		say("scanner")
 	# Only the band you're in: a save restored deep must not replay the way
 	# down in one go. The rest wait for the next time you pass through.
-	say("band_%d" % Readout.band_index(depth, GameState.world.band_edges))
+	say(here)
 
 
 func _on_cargo_sold(value: int) -> void:
@@ -198,4 +204,6 @@ func _on_cargo_sold(value: int) -> void:
 
 
 func _on_upgrades_changed() -> void:
-	say("hoist" if Upgrades.hoist else "upgrade")
+	# Owned is not just bought.
+	say("hoist" if Upgrades.hoist and not _had_hoist else "upgrade")
+	_had_hoist = Upgrades.hoist

@@ -194,10 +194,10 @@ const LINES := {
 	"page_12": "Nobody told me there was a vote.",
 	"page_13": "I know that joke. It isn't even funny.",
 	"page_14": "Nine ways. Of course Juno tried nine.",
-	"all_pages": "That's the last of their paper. Thank you.",
+	"all_pages": "That's every page on my scanner. Thank you.",
 }
 
-## Said when you're level with a page: as often as it's true, never saved.
+## Said when you're about level with a page: once a run, never saved.
 const NEAR := "Paper, off to your %s."
 
 
