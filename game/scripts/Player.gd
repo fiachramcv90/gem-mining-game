@@ -111,6 +111,7 @@ func respawn() -> void:
 	if stick != null:
 		stick.reset()
 	cam.snap_home()
+	_report_depth()
 
 
 func restore_at(pos: Vector2) -> void:
@@ -363,13 +364,15 @@ func _account_fuel() -> void:
 	var below_now := maxf(0.0, y_tiles)
 	var below_prev := maxf(0.0, _prev_y_tiles)
 	var eco := GameState.economy
+	# Before charging, not after: running dry respawns the digger right here,
+	# and the next tank must not pay for the climb out of the lost run.
+	_prev_y_tiles = y_tiles
 	if below_now > below_prev:
 		GameState.drain_fuel((below_now - below_prev) * eco.fuel_descent_per_tile)
 	elif below_prev > below_now:
 		GameState.drain_fuel(
 			(below_prev - below_now) * eco.fuel_ascent_per_tile * Upgrades.ascent_factor()
 		)
-	_prev_y_tiles = y_tiles
 	_report_depth()
 
 

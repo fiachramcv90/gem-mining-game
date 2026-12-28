@@ -307,7 +307,7 @@ func _paper_marks(frame: Rect2, bottom: int) -> void:
 		func(a: Vector2i, b: Vector2i) -> bool:
 			return absi(a.y - GameState.depth) < absi(b.y - GameState.depth)
 	)
-	for i in range(marks.size()):
+	for i in range(marks.size() - 1, -1, -1):  # the nearest on top
 		var r := paper_mark_rect(marks[i], frame, bottom, i == 0)
 		draw_rect(r, Palette.DARK_TINT, true)
 		draw_rect(r.grow(-1.0), Palette.PAPER, true)

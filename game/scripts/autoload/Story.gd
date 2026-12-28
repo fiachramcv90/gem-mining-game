@@ -57,6 +57,7 @@ func build_state() -> Dictionary:
 		"pages": PackedInt32Array(found.keys()),
 		"read": PackedInt32Array(read.keys()),
 		"heard": PackedStringArray(heard.keys()),
+		"waiting": PackedStringArray(_queue),
 	}
 
 
@@ -66,10 +67,9 @@ func load_state(state: Dictionary) -> void:
 	heard = _set_of(state.get("heard"), TYPE_STRING)
 	_queue.clear()
 	_hinted.clear()
-	# Found, but the tab closed before Wren answered.
-	for id: int in found:
-		say("page_%d" % id)
-	_say_if_all_found()
+	# The tab closed before Wren could say these.
+	for id: String in _set_of(state.get("waiting"), TYPE_STRING):
+		say(id)
 	_had_hoist = Upgrades.hoist
 
 
@@ -90,13 +90,9 @@ func find_page(id: int) -> void:
 		return
 	found[id] = true
 	say("page_%d" % id)
-	_say_if_all_found()
-	page_found.emit(id)
-
-
-func _say_if_all_found() -> void:
 	if found_count() == StoryText.PAGES.size():
 		say("all_pages")
+	page_found.emit(id)
 
 
 func found_count() -> int:
@@ -141,8 +137,8 @@ func track(tile: Vector2i) -> void:
 func _page_near() -> int:
 	## The page worth pointing out from here, or 0. Asked at the moment Wren
 	## could speak, so the answer is never stale and never used up unheard.
-	if _digger.y <= 0:
-		return 0
+	if _digger.y <= 0 or not heard.has("scanner"):
+		return 0  # at home, or she hasn't said yet what the paper is
 	var seen := minf(NEAR_SEEN, GameState.lit_view_radius())
 	for id: int in page_tiles:
 		var off: Vector2i = page_tiles[id] - _digger

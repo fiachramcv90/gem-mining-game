@@ -92,7 +92,13 @@ func test_story_saves_and_loads_defensively() -> void:
 	Story.load_state({"pages": [4, "x", null], "read": 9, "heard": {"hello": true}})
 	_check_eq(Story.found.keys(), [4], "junk is dropped")
 	_check(Story.read.is_empty() and Story.heard.is_empty(), "mistyped fields start empty")
-	_check_eq(Story.next_line(), StoryText.LINES["page_4"], "an unanswered page is answered")
+	_check(not Story.has_line(), "and nobody is waiting to speak")
+	# The tab closed before she got a word in.
+	Story.say("sold")
+	Story.say("hoist")
+	Story.load_state(bytes_to_var(var_to_bytes(Story.build_state())))
+	_check_eq(Story.next_line(), StoryText.LINES["sold"], "a waiting line still waits")
+	_check_eq(Story.next_line(), StoryText.LINES["hoist"], "all of them, in order")
 
 
 func test_story_progress_saves_itself() -> void:
@@ -276,11 +282,16 @@ func test_the_last_page_is_thanked_for() -> void:
 
 
 func test_wren_points_out_a_page_going_past() -> void:
+	# Not before she has said what the paper is.
 	Story.load_state({})
+	Story.page_tiles = {5: Vector2i(-9, 80)}
+	Story.track(Vector2i(0, 80))
+	_check(not Story.has_line(), "no hints before the scanner line")
+	Story.load_state({"heard": ["scanner"]})
 	Story.page_tiles = {5: Vector2i(-9, 80)}
 	Story.track(Vector2i(0, 60))
 	_check(not Story.has_line(), "nothing from twenty tiles off")
-	Story.track(Vector2i(0, 80 - Story.NEAR_AHEAD))
+	Story.track(Vector2i(0, 75))
 	_check(Story.has_line(), "a little early, to act on it")
 	Story.track(Vector2i(0, 90))
 	_check(not Story.has_line(), "gone past before she could speak: not said")
@@ -292,7 +303,7 @@ func test_wren_points_out_a_page_going_past() -> void:
 	Story.track(Vector2i(-20, 80))
 	_check_eq(Story.next_line(), StoryText.NEAR % "right", "next run, from the other side")
 	# Close by: no need, unless the dark hides it.
-	Story.load_state({})
+	Story.load_state({"heard": ["scanner"]})
 	Story.page_tiles = {13: Vector2i(-3, 600)}
 	Story.track(Vector2i(0, 600))
 	GameState.depth = 0
@@ -301,28 +312,38 @@ func test_wren_points_out_a_page_going_past() -> void:
 	_check(Story.has_line(), "three tiles off in the dark")
 
 
-func test_a_quick_first_descent_still_hears_about_pages() -> void:
+func test_a_first_descent_hears_about_pages() -> void:
 	# The opening lines play back to back while the digger drops past Topsoil's
-	# pages. Played out on a clock: a line holds the banner until it is read.
+	# pages. Played out on a clock, straight down with the starter drill: a line
+	# holds the banner until it is read.
+	var eco := GameState.economy
+	var tile_secs := GameState.world.baseline_hardness[0] * eco.dig_constant / eco.drill_power[0]
 	for world_seed: int in [11, 1234, 98765]:
 		Story.load_state({})
 		Story.page_tiles = StoryPlaces.page_tiles(
 			Worldgen.new(GameState.world, GameState.hazards, world_seed)
 		)
 		Story.say("hello")
+		var order: Array[String] = []
 		var clock := 0.0
 		var free_at := 0.0
 		for y in range(1, 41):
 			GameState.set_depth(y)
 			Story.track(Vector2i(0, y))
-			clock += 0.5
+			clock += tile_secs
 			if clock >= free_at and Story.has_line():
-				free_at = clock + 0.75 + RadioBanner.hold_secs(Story.next_line())
+				order.append(Story.next_line())
+				free_at = clock + 0.75 + RadioBanner.hold_secs(order[-1])
 		var told := 0
 		for id: int in [1, 2, 3]:
 			var in_sight := absi(Story.page_tiles[id].x) <= int(Story.NEAR_SEEN)
 			told += int(Story._hinted.has(id) or in_sight)
-		_check_eq(told, 3, "mine %d: pages pointed out or in sight" % world_seed)
+		_check_eq(
+			order.slice(1, 3),
+			[StoryText.LINES["descent"], StoryText.LINES["scanner"]] as Array[String],
+			"mine %d: she explains before she points" % world_seed
+		)
+		_check(told >= 2, "mine %d: %d pages pointed out or in sight" % [world_seed, told])
 
 
 func test_rail_marks_unfound_pages() -> void:
@@ -404,3 +425,36 @@ func test_the_log_opens_on_a_new_page() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(hud._log_screen._pages_panel._scroll.scroll_vertical > 0, "scrolled to the new page")
+
+
+func test_a_lost_run_starts_the_next_one_clean() -> void:
+	# Out of fuel at 300 m, while level with a page: every way it happens has
+	# to leave the digger, the tank and Wren at the surface at once.
+	var main := _boot_deep_save()
+	var player := main.get_node("Player") as Player
+	main.get_node("HUD")._title._start()
+	Story.load_state({"heard": StoryText.LINES.keys()})
+	Story.page_tiles = {10: Vector2i(9, 300)}
+	player._report_depth()
+	_check(Story.has_line(), "level with a page")
+	GameState.top_up()
+	player._account_fuel()
+	var full := GameState.fuel
+	for step in range(3):
+		player.global_position.y += 16.0
+		player._account_fuel()
+	var spent := 3.0 * GameState.economy.fuel_descent_per_tile
+	_check(absf(full - GameState.fuel - spent) < 0.01, "each tile down is charged once")
+	GameState.fuel = 0.1
+	player.global_position.y += 16.0
+	player._account_fuel()
+	_check(get_tree().paused, "the run is lost")
+	_check_eq(GameState.depth, 0, "at the surface")
+	_check(not Story.has_line(), "no page to point out up here")
+	player._account_fuel()
+	_check_eq(GameState.fuel, float(Upgrades.fuel_capacity()), "with a full tank")
+	# Killed by the mine instead, between two of the digger's own steps.
+	player.restore_at(Vector2(8.0, 4808.0))
+	_check(Story.has_line(), "level with it again")
+	GameState.apply_hazard_damage(9999.0, GameState.HAZARD_GAS)
+	_check(not Story.has_line(), "and gone at once")

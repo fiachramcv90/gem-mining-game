@@ -33,7 +33,7 @@ The words are all in `game/scripts/story/StoryText.gd`.
   garage she always talks.
 - **Once per save.** A line counts as heard when it reaches the screen. "To
   your left" is the exception: once per page per run, ahead of anything else
-  waiting, and worked out as she speaks, so it is always true.
+  waiting once she has explained the paper marks, and worked out as she speaks, so it is always true.
 - **In its place.** A line about a band is dropped, unheard, if you leave the
   band before she can say it. It comes back on the next visit.
 - **No sound needed.** The radio click is extra.
@@ -49,5 +49,6 @@ the Log opens on the first of them.
 
 ## Save
 
-Version 6 adds one key, `story`: pages found, pages read, lines heard. Old
+Version 6 adds one key, `story`: pages found, pages read, lines heard and
+lines still waiting, so closing the tab never loses one. Old
 saves start the story from Wren's first line, wherever they've got to.
